@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="390" viewBox="0 0 1040 390" role="img" aria-labelledby="title desc">
+  <title id="title">Illustration: changing your mood list does not rename past entries</title>
+  <desc id="desc">On May 8 select Good, shown with a green circle. Rename Good to Calm and pick Teal in Customize moods. Record Calm on May 9. The eighth still shows Good; the ninth shows Calm with a teal hexagon.</desc>
+  <rect width="1040" height="390" fill="#f3f1fb" rx="24"/>
+  <g font-family="Arial, sans-serif" fill="#252238">
+    <text x="34" y="50" font-size="28" font-weight="bold">One choice per day</text>
+    <text x="1004" y="48" font-size="17" text-anchor="end" fill="#584983">ILLUSTRATED EXAMPLE</text>
+    <g fill="white">
+      <rect x="30" y="78" width="308" height="276" rx="18"/>
+      <rect x="366" y="78" width="308" height="276" rx="18"/>
+      <rect x="702" y="78" width="308" height="276" rx="18"/>
+    </g>
+    <g font-size="21" font-weight="bold">
+      <text x="52" y="120">1. Mark May 8</text>
+      <text x="388" y="120">2. Customize moods</text>
+      <text x="724" y="120">3. Mark May 9</text>
+    </g>
+    <g fill="#f3f4fa">
+      <rect x="56" y="147" width="76" height="72" rx="12"/>
+      <rect x="236" y="147" width="76" height="72" rx="12"/>
+      <rect x="388" y="147" width="264" height="52" rx="10"/>
+    </g>
+    <rect x="146" y="147" width="76" height="72" rx="12" fill="#d7f5e9" stroke="#5341aa" stroke-width="3"/>
+    <g font-size="23" text-anchor="middle" font-weight="bold">
+      <text x="94" y="191">7</text><text x="184" y="181" fill="#106850">8</text><text x="274" y="191">9</text>
+    </g>
+    <circle cx="184" cy="200" r="7" fill="#106850"/>
+    <rect x="56" y="238" width="256" height="48" rx="10" fill="#d7f5e9"/>
+    <circle cx="146" cy="262" r="7" fill="#106850"/>
+    <text x="167" y="269" fill="#106850" font-size="21" font-weight="bold">Good</text>
+    <g font-size="20">
+      <text x="406" y="180">Good</text><path d="M478 173h53m-8-8 8 8-8 8" stroke="#5341aa" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <text x="561" y="180" font-weight="bold">Calm</text>
+      <rect x="388" y="212" width="264" height="52" rx="10" fill="#d4f6f8"/>
+      <path d="M409 238l5-9h11l5 9-5 9h-11z" fill="#005f69"/>
+      <text x="446" y="245" fill="#005f69">Teal · Hexagon</text>
+      <rect x="724" y="147" width="264" height="56" rx="10" fill="#d7f5e9"/>
+      <rect x="724" y="214" width="264" height="56" rx="10" fill="#d4f6f8"/>
+      <text x="745" y="182" fill="#106850">May 8</text><circle cx="847" cy="175" r="8" fill="#106850"/>
+      <text x="869" y="182" font-weight="bold" fill="#106850">Good</text>
+      <text x="745" y="249" fill="#005f69">May 9</text><path d="M836 242l5-9h11l5 9-5 9h-11z" fill="#005f69"/>
+      <text x="869" y="249" font-weight="bold" fill="#005f69">Calm</text>
+    </g>
+    <g font-size="18" fill="#544f69" text-anchor="middle">
+      <text x="184" y="324">Select a day, then a mood.</text>
+      <text x="520" y="324">Choose Save moods.</text>
+      <text x="856" y="324">May 8 keeps its original label.</text>
+    </g>
+  </g>
+</svg>

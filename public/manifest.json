@@ -1,0 +1,15 @@
+{
+  "manifestVersion": 1,
+  "id": "remnote-mood-calendar",
+  "name": "Daily Mood Calendar",
+  "description": "Track a daily mood with customizable names and colors. Review or correct past days in a private monthly calendar.",
+  "author": "coldenate",
+  "repoUrl": "https://github.com/coldenate/remnote-mood-calendar",
+  "version": { "major": 1, "minor": 1, "patch": 0 },
+  "requestNative": false,
+  "enableOnMobile": false,
+  "requiredScopes": [
+    { "type": "Powerup", "powerupCode": "d", "level": "Read" },
+    { "type": "KnowledgeBaseInfo", "level": "Read" }
+  ]
+}
