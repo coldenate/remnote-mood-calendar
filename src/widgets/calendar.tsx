@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { renderWidget, usePlugin, WidgetLocation } from '@remnote/plugin-sdk';
 import { arrowDestination, calendarDate, daysInMonth, monthKey, move, parseDay, today, type Day } from '../calendar.ts';
-import { openStore, type Entries, type Store } from '../storage.ts';
+import { openStore, SaveConflict, type Entries, type Store } from '../storage.ts';
 import { resolveMood, sameMood, type Mood } from '../moods.ts';
 import { Customize } from './customize.tsx';
 
@@ -72,10 +72,11 @@ function Month({ store, initial, signal, palette }: Session) {
     setSaving(true);
     setError('');
     try {
-      const next = await store.save(cursor, value);
+      const next = await store.save(cursor, value, entries);
       if (!signal.aborted) setEntries(next);
-    } catch {
-      if (!signal.aborted) setError('Couldn’t save. Reopen the calendar to check your entry.');
+    } catch (reason) {
+      if (!signal.aborted) setError(reason instanceof SaveConflict ? reason.message :
+        'Couldn’t confirm the save. Reopen the calendar to check your entry.');
     } finally {
       if (!signal.aborted) setSaving(false);
     }

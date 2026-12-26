@@ -187,3 +187,99 @@ test('a rejected storage write does not change the previous entry', async () => 
   await assert.rejects(store.save(jan, 'Okay'), /Quota/);
   assert.deepEqual(await store.read(jan), { 31: 'Good' });
 });
+
+test('a stale popup cannot erase or replace a more recent edit to the selected day', async () => {
+  const f = fixture();
+  const key = 'mood:v1:A:2024-02';
+  f.user.set(key, { 1: 'Good', 29: 'Okay' });
+  const first = await f.open();
+  const second = await f.open();
+  const view = await first.read(leap);
+  await second.save(leap, 'Great');
+  await assert.rejects(first.save(leap, undefined, view), /changed/);
+  await assert.rejects(first.save(leap, 'Difficult', view), /changed/);
+  assert.deepEqual(await first.save(leap, 'Great', view), { 1: 'Good', 29: 'Great' });
+  assert.equal(f.calls.filter(call => call.startsWith('write')).length, 1);
+  await second.save(leap, undefined);
+  await assert.rejects(first.save(leap, 'Good', view), /changed/);
+  assert.deepEqual(f.user.get(key), { 1: 'Good' });
+});
+
+test('concurrent updates to other days merge without invalidating the selected day', async () => {
+  const f = fixture();
+  const first = await f.open();
+  const second = await f.open();
+  const view = await first.read(leap);
+  await second.save({ ...leap, day: 1 }, 'Good');
+  assert.deepEqual(await first.save(leap, 'Okay', view), { 1: 'Good', 29: 'Okay' });
+});
+
+test('a stale settings draft never replaces a newer or unreadable list', async () => {
+  const f = fixture();
+  const first = await f.open();
+  const second = await f.open();
+  const view = await first.readChoices();
+  const latest = defaults.slice(2);
+  await second.saveChoices(latest);
+  await assert.rejects(first.saveChoices(defaults.slice(0, 2), view), /changed/);
+  await first.saveChoices(latest, view); // already up to date
+  assert.deepEqual(await first.readChoices(), latest);
+  f.user.set('mood:v1:A:choices', [{ unknown: true }]);
+  await assert.rejects(first.saveChoices(defaults, view), /Invalid saved choices/);
+  assert.equal(f.calls.filter(call => call.startsWith('write')).length, 1);
+});
+
+test('an immediate competing write is reported instead of claiming success or retrying over it', async () => {
+  for (const list of [true, false]) {
+    const f = fixture();
+    const store = await f.open();
+    const set = f.host.storage.setSynced;
+    f.host.storage.setSynced = async (key, value) => {
+      await set(key, value);
+      f.user.set(key, list ? defaults.slice(1) : { 29: 'Good' });
+    };
+    const save = list ? store.saveChoices(defaults.slice(2), defaults) : store.save(leap, 'Okay', {});
+    await assert.rejects(save, /changed/);
+    assert.equal(f.calls.filter(call => call.startsWith('write')).length, 1);
+  }
+});
+
+test('deactivating or changing KB during a dispatched write cannot confirm a stale session', async () => {
+  for (const list of [true, false]) {
+    for (const abort of [true, false]) {
+      const f = fixture();
+      const store = await f.open();
+      const set = f.host.storage.setSynced;
+      f.host.storage.setSynced = async (key, value) => {
+        await set(key, value);
+        if (abort) f.controller.abort();
+        else f.kb._id = 'B';
+      };
+      await assert.rejects(list ? store.saveChoices(defaults.slice(1), defaults) : store.save(leap, 'Good', {}));
+      assert.deepEqual([...f.user.keys()], [list ? 'mood:v1:A:choices' : 'mood:v1:A:2024-02']);
+    }
+  }
+});
+
+test('malformed KB identifiers cannot collapse into a shared string key', async () => {
+  for (const id of [undefined, null, '', ' ', false, 1, {}, ['A']]) {
+    const f = fixture();
+    f.kb._id = id as string;
+    await assert.rejects(f.open(), /Knowledge base unavailable/);
+    assert.equal(f.calls.length, 0);
+  }
+});
+
+test('a malformed date cannot create a corrupt record or poison a valid month', async () => {
+  const f = fixture();
+  const store = await f.open();
+  for (const date of [
+    { ...leap, day: 0 }, { ...leap, day: 30 }, { ...leap, day: 1.5 },
+    { ...leap, month: 13 }, { ...leap, month: NaN }, { ...leap, year: 999 },
+    { ...leap, year: 10000 }, { ...leap, year: 2100 }
+  ]) {
+    await assert.rejects(store.save(date, 'Good'), /Invalid date/);
+    await assert.rejects(store.read(date), /Invalid date/);
+  }
+  assert.equal(f.calls.length, 0);
+});

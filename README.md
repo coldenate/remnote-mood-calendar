@@ -47,7 +47,9 @@ The sandbox requests **Read** for the Daily Document powerup and **Read** for kn
 
 Your mood list and recorded days live in **RemNote’s synced user plugin storage**. Each knowledge base has its own list and one record per edited month. A day stores the choice, including its original name and color when customized. There is no journal text field. Names can sync with your account, so avoid sensitive details. This is not a separate encrypted vault.
 
-Opening reads the list and displayed month. Browsing doesn’t save anything or create daily notes. Avoid simultaneous edits to the same month or list on different devices: the last sync can replace another edit. Reopen to refresh. Calendar dates stay fixed across time zones; after midnight choose **Today** again. The calendar makes no health assessments.
+Opening reads the list and displayed month. Browsing doesn’t save anything or create daily notes. Calendar dates stay fixed across time zones. After midnight choose **Today** again. The calendar makes no health assessments.
+
+The calendar checks the latest available value before and after a save. If another edit to that day or list has arrived, reopen the calendar to review it before trying again. Avoid simultaneous edits to the same month or list on different devices. A later sync can still replace an edit, even when you change different days in one month.
 
 ## Troubleshooting and removal
 

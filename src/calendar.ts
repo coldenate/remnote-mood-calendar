@@ -9,11 +9,18 @@ export function daysInMonth({ year, month }: Day) {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
+export function isValidDay(date: Day) {
+  const { year, month, day } = date;
+  return Number.isInteger(year) && year >= 1000 && year <= 9999 &&
+    Number.isInteger(month) && month >= 1 && month <= 12 &&
+    Number.isInteger(day) && day >= 1 && day <= daysInMonth(date);
+}
+
 export function parseDay(value: unknown): Day | undefined {
   if (typeof value !== 'string' || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value)) return;
   const [year, month, day] = value.split('-').map(Number);
   const date = { year, month, day };
-  if (month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth(date)) return date;
+  if (isValidDay(date)) return date;
 }
 
 export function monthKey({ year, month }: Day) {

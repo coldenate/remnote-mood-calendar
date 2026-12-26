@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { choiceError, colors, defaults, maxChoices, maxName, minChoices, newMood, normalizeName, type Color, type Mood } from '../moods.ts';
-import type { Store } from '../storage.ts';
+import { SaveConflict, type Store } from '../storage.ts';
 
 interface Props {
   choices: readonly Mood[];
@@ -36,12 +36,13 @@ export function Customize({ choices, store, signal, finish }: Props) {
     if (issue) return setError(issue);
     setSaving(true);
     try {
-      await store.saveChoices(next);
+      await store.saveChoices(next, choices);
       if (!signal.aborted) finish(next);
-    } catch {
+    } catch (reason) {
       if (!signal.aborted) {
         setSaving(false);
-        setError('Couldn’t save moods. Reopen the calendar to check your settings.');
+        setError(reason instanceof SaveConflict ? reason.message :
+          'Couldn’t confirm the save. Reopen the calendar to check your settings.');
       }
     }
   }
