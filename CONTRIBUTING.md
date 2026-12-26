@@ -7,3 +7,5 @@ SDK 0.0.46 bundles its runtime validator. Only its TypeScript declarations impor
 Keep changes focused. Include a test that fails before a bug fix. Use the public SDK and the narrowest scope that works. Limit reads to selected notes or bounded batches. Avoid fetching the entire knowledge base. For UI changes, check keyboard navigation, light and dark mode and disabling the plugin in a disposable workspace.
 
 Describe any storage, permission or migration changes and update the README and changelog. Use fictional content in examples. Keep credentials, builds, local paths and recordings out of the repository.
+
+For a standalone browser regression check, run `node tests/widget-races.mjs > mood-widgets.html` from the project root and open the generated file in a browser. The page runs the real React widgets with a synthetic SDK and reports **PASS** or the first failure. It checks month changes, closing widgets while reads are in flight and keyboard focus after a failed save. Keep the generated file out of commits.

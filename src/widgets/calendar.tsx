@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { renderWidget, usePlugin, WidgetLocation } from '@remnote/plugin-sdk';
 import { arrowDestination, calendarDate, daysInMonth, monthKey, move, parseDay, today, type Day } from '../calendar.ts';
 import { openStore, SaveConflict, type Entries, type Store } from '../storage.ts';
@@ -41,7 +41,8 @@ function Month({ store, initial, signal, palette }: Session) {
   const historical = mood && !choices.some(choice => sameMood(choice, mood));
   const first = (calendarDate({ ...cursor, day: 1 }).getUTCDay() + 6) % 7;
 
-  useEffect(() => {
+  // Retire the old read during the month switch, before its promise can resolve.
+  useLayoutEffect(() => {
     let current = true;
     store.read(cursor).then(value => {
       if (current) setEntries(value);
@@ -148,11 +149,12 @@ function Calendar() {
   const plugin = usePlugin();
   const [session, setSession] = useState<Session>();
   const [failed, setFailed] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
     async function start() {
       const { contextData } = await plugin.widget.getWidgetContext<WidgetLocation.Popup>();
+      if (signal.aborted) return;
       const initial = contextData?.today === true ? today() : parseDay(contextData?.date);
       const store = await openStore(plugin, signal);
       const palette = await store.readChoices();

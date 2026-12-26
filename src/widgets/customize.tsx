@@ -14,6 +14,11 @@ export function Customize({ choices, store, signal, finish }: Props) {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const form = useRef<HTMLFormElement>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    // Disabling a focused form control while saving can move focus outside the dialog.
+    if (!saving && error && document.activeElement === document.body) saveButton.current?.focus();
+  }, [saving, error]);
   const focusRow = useRef<number>();
   useLayoutEffect(() => {
     if (focusRow.current !== undefined) {
@@ -79,7 +84,7 @@ export function Customize({ choices, store, signal, finish }: Props) {
     {error && <div role="alert">{error}</div>}
     <div className="actions">
       <button type="button" disabled={saving} onClick={() => finish()}>Cancel</button>
-      <button type="submit" className="primary" disabled={saving}>{saving ? 'Saving…' : 'Save moods'}</button>
+      <button ref={saveButton} type="submit" className="primary" disabled={saving}>{saving ? 'Saving…' : 'Save moods'}</button>
     </div>
   </form>;
 }
