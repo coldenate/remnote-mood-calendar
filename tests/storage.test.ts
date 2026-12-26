@@ -283,3 +283,29 @@ test('a malformed date cannot create a corrupt record or poison a valid month', 
   }
   assert.equal(f.calls.length, 0);
 });
+
+test('custom names cannot be invisible, hide a duplicate or impersonate a calendar status', async () => {
+  const f = fixture();
+  const store = await f.open();
+  const pair = (name: string) => [{ ...defaults[0], name }, defaults[1]];
+  for (const name of ['\u3164', '\u115f', 'Ｕｎｒｅｃｏｒｄｅｄ', 'ＣＬＥＡＲ', 'Not\u00a0loaded',
+    'Today\ufe0f', 'Difficult\ufe0f', 'Difficult\u3164']) {
+    await assert.rejects(store.saveChoices(pair(name)));
+  }
+  assert.equal(f.user.size, 0);
+  await store.saveChoices(pair('☀️'));
+  assert.deepEqual(await store.readChoices(), pair('☀️'));
+});
+
+test('stricter input rules leave previously saved names and history readable and replaceable', async () => {
+  const f = fixture();
+  const old = [{ ...defaults[0], name: 'ＣＬＥＡＲ' }, defaults[1]];
+  f.user.set('mood:v1:A:choices', old);
+  f.user.set('mood:v1:A:2024-02', { 29: old[0] });
+  const store = await f.open();
+  assert.deepEqual(await store.readChoices(), old);
+  assert.deepEqual(await store.read(leap), { 29: old[0] });
+  await store.saveChoices(defaults, old);
+  assert.deepEqual(await store.readChoices(), defaults);
+  assert.deepEqual(await store.read(leap), { 29: old[0] });
+});

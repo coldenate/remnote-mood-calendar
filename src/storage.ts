@@ -51,7 +51,7 @@ export async function openStore({ kb, storage }: Host, signal: AbortSignal) {
     const choices = await storage.getSynced<readonly Mood[]>(settingsKey);
     await checkSession();
     if (choices == null) return defaults;
-    if (choiceError(choices)) throw Error('Invalid saved choices');
+    if (choiceError(choices, 'storage')) throw Error('Invalid saved choices');
     return choices;
   }
 

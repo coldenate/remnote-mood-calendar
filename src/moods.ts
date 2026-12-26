@@ -34,10 +34,14 @@ export function normalizeName(name: string) {
   return name.trim().normalize('NFC').replace(/ +/g, ' ');
 }
 
+function visibleLabel(name: string) {
+  return /[\p{L}\p{N}\p{S}]/u.test(name) &&
+    !/^(unrecorded|not loaded|saving|loading|unavailable|clear|today)$/i.test(name);
+}
+
 function validName(name: unknown): name is string {
   return typeof name === 'string' && name.length <= maxName && name === normalizeName(name) &&
-    /[\p{L}\p{N}\p{S}]/u.test(name) && !/[\p{C}\p{Zl}\p{Zp}]/u.test(name) &&
-    !/^(unrecorded|not loaded|saving|loading|unavailable|clear|today)$/i.test(name);
+    visibleLabel(name) && !/[\p{C}\p{Zl}\p{Zp}]/u.test(name);
 }
 
 function isMood(value: unknown): value is Mood {
@@ -48,7 +52,7 @@ function isMood(value: unknown): value is Mood {
     validName(name) && typeof color === 'string' && Object.hasOwn(colors, color);
 }
 
-export function choiceError(value: unknown): string | undefined {
+export function choiceError(value: unknown, source: 'edit' | 'storage' = 'edit'): string | undefined {
   if (!Array.isArray(value) || value.length < minChoices || value.length > maxChoices) {
     return `Keep ${minChoices} to ${maxChoices} moods.`;
   }
@@ -56,7 +60,10 @@ export function choiceError(value: unknown): string | undefined {
   const names = new Set<string>();
   for (const item of value) {
     if (!isMood(item) || ids.has(item.id)) return `Use a short, visible name (up to ${maxName} characters), not a calendar status.`;
-    const name = item.name.normalize('NFKC').toLowerCase();
+    // Keep old lists readable. Compare new labels without invisible fillers or presentation selectors.
+    const folded = item.name.normalize('NFKC').toLowerCase();
+    const name = source === 'storage' ? folded : normalizeName(folded.replace(/\p{Default_Ignorable_Code_Point}/gu, ''));
+    if (source === 'edit' && !visibleLabel(name)) return 'Choose a visible name different from a calendar status.';
     if (names.has(name)) return 'Give each mood a different name.';
     names.add(name);
     ids.add(item.id);
