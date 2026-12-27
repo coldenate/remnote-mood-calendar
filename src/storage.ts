@@ -151,9 +151,13 @@ export async function openStore({ kb, storage }: Host, signal: AbortSignal) {
       if (displayed && !sameChoices(current, displayed)) throw new SaveConflict();
     }
     const id = await lists.publish(active, choices, () => storage.setSynced(settingsKey, choices));
-    await beforeConfirmation(signal);
-    if (!(await lists.read()).some(r => r.id === id && sameChoices(r.value, choices))) throw new SaveConflict();
-    await lists.retire(active);
+    if (active.length) {
+      await beforeConfirmation(signal);
+      const published = active.length === 1 ? await lists.readPublished(id)
+        : (await lists.read()).find(r => r.id === id)?.value;
+      if (!published || !sameChoices(published, choices)) throw new SaveConflict();
+      await lists.retire(active);
+    }
     await beforeConfirmation(signal, settlementDelay);
     const settled = await lists.read();
     if (!settled.some(r => r.id === id) || settled.some(r => !sameChoices(r.value, choices)) ||
@@ -177,16 +181,24 @@ export async function openStore({ kb, storage }: Host, signal: AbortSignal) {
 
   // A monthly record is the fallback for dates not edited in this version.
   // Read the old keys and this month’s recovery index in batches of eight.
-  async function readMonth(date: Day, loading?: AbortSignal) {
+  async function readMonth(date: Day, loading?: AbortSignal, settling = false) {
     loading?.throwIfAborted();
-    const entries: Entries = { ...await legacyMonth(date) };
+    // Only unrelated compatibility keys can be fetched during the final
+    // half second. Check the legacy month, selected key and *all* recovery
+    // slots after the full post-write interval, even on a fast host.
+    const deadline = performance.now() + settlementDelay;
+    if (settling) {
+      await beforeConfirmation(signal, settlementDelay - 500);
+      await checkSession();
+    }
+    const legacy = settling ? undefined : await legacyMonth(date);
+    const values = new Map<number, Entry | 'cleared'>();
     const days = Array.from({ length: daysInMonth(date) }, (_, i) => i + 1);
     // Check the selected date last, including on post-write refresh.
     const others = days.filter(day => day !== date.day);
     async function load(day: number) {
       const value = await readDay({ ...date, day });
-      if (value === 'cleared') delete entries[day];
-      else if (value !== undefined) entries[day] = value;
+      if (value !== undefined) values.set(day, value);
       return value;
     }
     for (let i = 0; i < others.length; i += 8) {
@@ -196,8 +208,17 @@ export async function openStore({ kb, storage }: Host, signal: AbortSignal) {
       await checkSession();
     }
     loading?.throwIfAborted();
+    if (settling) {
+      const remaining = Math.ceil(deadline - performance.now());
+      if (remaining > 0) await beforeConfirmation(signal, remaining);
+    }
+    const entries: Entries = { ...(legacy ?? await legacyMonth(date)) };
     const selected = await load(date.day);
     await checkSession();
+    for (const [day, value] of values) {
+      if (value === 'cleared') delete entries[day];
+      else entries[day] = value;
+    }
     const active = await dates(date, loading).read();
     for (const day of days) {
       const rows = active.filter(r => r.value.day === day);
@@ -253,18 +274,22 @@ export async function openStore({ kb, storage }: Host, signal: AbortSignal) {
       throw new SaveConflict();
     }
     const changed = !!resolving || !sameMood(before, mood);
+    const cleanup = !mood && original !== undefined;
     let id: string | undefined;
     if (changed) {
       if (!resolving && displayed && !sameMood(before, savedMood(displayed[date.day]))) throw new SaveConflict();
       id = await edits.publish(active, value, () => storage.setSynced(dayKey(date), value.entry));
-      await beforeConfirmation(signal);
-      if (!(await edits.read()).some(r => r.id === id && r.value.day === date.day && sameDay(r.value, value))) {
-        throw new SaveConflict();
+      // No early read is needed if nothing will be retired or pruned.
+      if (previous.length || cleanup) await beforeConfirmation(signal);
+      if (previous.length) {
+        const published = previous.length === 1 && !cleanup ? await edits.readPublished(id)
+          : (await edits.read()).find(r => r.id === id)?.value;
+        if (!published || !sameDay(published, value)) throw new SaveConflict();
+        await edits.retire(previous);
       }
-      await edits.retire(previous);
     }
-    async function confirmedMonth() {
-      const result = await readMonth(date);
+    async function confirmedMonth(settling = false) {
+      const result = await readMonth(date, undefined, settling);
       const { entries, selected } = result;
       if (entries.conflicts?.[date.day] || !sameMood(savedMood(entries[date.day]), mood) ||
           (id && (!result.active.some(r => r.id === id && r.value.day === date.day) ||
@@ -273,10 +298,8 @@ export async function openStore({ kb, storage }: Host, signal: AbortSignal) {
       }
       return result;
     }
-    const cleanup = !mood && original !== undefined;
     if (cleanup && (await confirmedMonth()).selected === 'cleared') await pruneLegacy(date, original);
-    if (changed || cleanup) await beforeConfirmation(signal, settlementDelay);
-    const { entries } = await confirmedMonth();
+    const { entries } = await confirmedMonth(changed || cleanup);
     if (cleanup && (await legacyMonth(date))[date.day] !== undefined) throw new LegacyClearError();
     return entries;
   }

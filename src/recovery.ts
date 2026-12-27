@@ -40,14 +40,20 @@ export function journal<T>(storage: Storage, prefix: string, writer: () => numbe
     return result;
   }
 
+  async function readIndex(i: number): Promise<string[]> {
+    const list = await storage.getSynced(index(i));
+    if (list == null) return [];
+    if (!Array.isArray(list) || list.length > limit) throw Error('Invalid recovery index');
+    for (const id of list) {
+      if (typeof id !== 'string' || !/^[a-f0-9]{32}$/.test(id)) throw Error('Invalid revision');
+    }
+    return list;
+  }
+
   async function read(): Promise<Revision<T>[]> {
     const ids = new Set<string>();
     await batch(indices, async i => {
-      const list = await storage.getSynced(index(i));
-      if (list == null) return;
-      if (!Array.isArray(list) || list.length > limit) throw Error('Invalid recovery index');
-      for (const id of list) {
-        if (typeof id !== 'string' || !/^[a-f0-9]{32}$/.test(id)) throw Error('Invalid revision');
+      for (const id of await readIndex(i)) {
         ids.add(id);
         if (ids.size > limit) throw Error('Recovery index full');
       }
@@ -75,11 +81,25 @@ export function journal<T>(storage: Storage, prefix: string, writer: () => numbe
     return id;
   }
 
+  // Before replacing one revision, prove the new payload is reachable.
+  // A concurrent publisher can displace our first slot. In that case use
+  // every slot, just as we always do at preflight and final confirmation.
+  async function readPublished(id: string): Promise<T | undefined> {
+    await check();
+    if (!(await readIndex(writer()[0])).includes(id)) {
+      return (await read()).find(row => row.id === id)?.value;
+    }
+    await check();
+    const data = await storage.getSynced(key(id));
+    await check();
+    return data == null || data === 'retired' ? undefined : decode(data);
+  }
+
   // Retire only the exact revisions the user reviewed. Never remove an
   // unseen concurrent save, even when two people resolve at the same time.
   async function retire(previous: Revision<T>[]) {
     await batch(previous, r => storage.setSynced(key(r.id), 'retired'));
   }
 
-  return { read, publish, retire };
+  return { read, publish, readPublished, retire };
 }

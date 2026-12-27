@@ -811,3 +811,74 @@ test('a rolled-back legacy removal is reported even if the cleared marker surviv
   await assert.rejects(store.save(leap, undefined), /older copy may remain/);
   assert.deepEqual(await store.read(leap), { 1: 'Okay' });
 });
+
+test('ordinary day and list saves use two full index passes and only a targeted retirement check', async () => {
+  await Promise.all([false, true].map(async list => {
+    const f = fixture();
+    const store = await f.open();
+    const samples = () => f.calls.filter(k => k.startsWith('read ') && k.includes(':index:')).length;
+    if (list) await store.saveChoices(defaults.slice(1));
+    else await store.save(leap, 'Good');
+    assert.equal(samples(), 128, 'full preflight and full confirmation only');
+    f.calls.length = 0;
+    if (list) await store.saveChoices(defaults.slice(2));
+    else await store.save(leap, 'Great');
+    assert.equal(samples(), 129, 'one additional reachability check');
+    assert.equal([...f.user.values()].filter(v => v === 'retired').length, 1);
+  }));
+});
+
+test('a displaced reservation requires proof from a second index before retirement', async () => {
+  const base = fixture();
+  await (await base.open()).save(leap, 'Good');
+  await Promise.all(['one', 'all', 'payload'].map(async drop => {
+    const f = fork(base);
+    const set = f.host.storage.setSynced;
+    let first: string | undefined;
+    f.host.storage.setSynced = async (key, value) => {
+      if (key.includes(':index:')) {
+        first ??= key;
+        if (drop === 'all' || (drop === 'one' && key === first)) return;
+      }
+      if (drop === 'payload' && key.includes(':edit:') && value !== 'retired') return;
+      await set(key, value);
+    };
+    const store = await f.open();
+    if (drop === 'one') {
+      await store.save(leap, 'Great');
+      assert.deepEqual(await store.read(leap), { 29: 'Great' });
+    } else {
+      await assert.rejects(store.save(leap, 'Great'), /changed/);
+      assert.deepEqual(await store.read(leap), { 29: 'Good' });
+      assert.ok(![...f.user.values()].includes('retired'));
+    }
+  }));
+});
+
+test('late rollbacks of day or list writes still prevent confirmation at the end of the wait', async () => {
+  await Promise.all([false,true].map(async list => {
+    const f = fixture();
+    const set = f.host.storage.setSynced;
+    f.host.storage.setSynced = async (k,v) => {
+      await set(k,v);
+      if (k.includes(':edit:')) setTimeout(() => f.user.delete(k), 3350);
+    };
+    const store = await f.open();
+    await assert.rejects(list ? store.saveChoices(defaults.slice(1)) : store.save(leap, 'Good'), /changed/);
+  }));
+});
+
+test('refresh after prefetch keeps neighboring clears, replacement values and fresh legacy entries', async () => {
+  const f = fixture();
+  const key = 'mood:v1:A:2024-02';
+  f.user.set(key, { 1: 'Good', 2: 'Okay' });
+  f.user.set('mood:v2:A:2024-02-01', 'cleared');
+  f.user.set('mood:v2:A:2024-02-02', 'Great');
+  const get = f.host.storage.getSynced;
+  f.host.storage.getSynced = async <T>(k: string | undefined) => {
+    if (k?.endsWith('-02-09')) f.user.set(key, { 1: 'Good', 2: 'Okay', 3: 'Difficult' });
+    return get<T>(k);
+  };
+  const store = await f.open();
+  assert.deepEqual(await store.save(leap, 'Okay'), { 2: 'Great', 3: 'Difficult', 29: 'Okay' });
+});
