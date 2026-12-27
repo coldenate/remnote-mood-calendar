@@ -773,3 +773,35 @@ for (const list of [false, true]) {
     }
   });
 }
+
+test('ordinary edits cannot confirm if their new revision disappears after local acknowledgment', async () => {
+  await Promise.all([false, true].map(async list => {
+    const f = fixture();
+    const store = await f.open();
+    const set = f.host.storage.setSynced;
+    f.host.storage.setSynced = async (key, value) => {
+      await set(key, value);
+      if (key.includes(':edit:')) setTimeout(() => {
+        // A delayed rollback leaves the older compatibility key visible.
+        f.user.delete(key);
+        f.user.delete(list ? 'mood:v1:A:choices' : 'mood:v2:A:2024-02-29');
+      }, 800);
+    };
+    await assert.rejects(list ? store.saveChoices(defaults.slice(1)) : store.save(leap, 'Good'), /changed/);
+  }));
+});
+
+test('a rolled-back legacy removal is reported even if the cleared marker survives', async () => {
+  const f = fixture();
+  const key = 'mood:v1:A:2024-02';
+  f.user.set(key, { 1: 'Okay', 29: 'Good' });
+  const store = await f.open();
+  const set = f.host.storage.setSynced;
+  f.host.storage.setSynced = async (k, value) => {
+    const before = f.user.get(k);
+    await set(k, value);
+    if (k === key) setTimeout(() => f.user.set(key, before), 150);
+  };
+  await assert.rejects(store.save(leap, undefined), /older copy may remain/);
+  assert.deepEqual(await store.read(leap), { 1: 'Okay' });
+});

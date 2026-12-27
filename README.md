@@ -9,7 +9,7 @@ Choose one mood for a day in RemNote. Review the month, correct an earlier day, 
 ## Open your calendar
 
 1. Install the built plugin using the instructions below. Open a daily document and click **Daily Mood Calendar** under its title. Or run **Daily Mood Calendar** in the omnibar to start at local today.
-2. Check the full date under the grid. Select **Very low**, **Difficult**, **Okay**, **Good** or **Great**. Saving starts immediately. Wait for **Saving…** to finish. A plain number means **Unrecorded**. A shape marks a recorded day. Select any day to read its label.
+2. Check the full date under the grid. Select **Very low**, **Difficult**, **Okay**, **Good** or **Great**. Saving starts immediately. Allow a few seconds for **Saving…** to finish before closing the calendar or RemNote. A plain number means **Unrecorded**. A shape marks a recorded day. Select any day to read its label.
 3. Use the month arrows to look back. Choose another mood to correct that day, or **Clear** to remove just that entry. **Today** returns to the current local date.
 
 ![Illustrated example: choose Good on May 8, rename it Calm with a teal hexagon, then record Calm on May 9. May 8 still displays Good with a green circle.](public/walkthrough.svg)
@@ -57,7 +57,7 @@ After editing, wait for **Saving…** to finish. If another tab was open, let it
 - For competing lists, review the names and colors. Choose **Keep list** for the complete list you want. Historical entries keep their original labels.
 - Choosing a version discards the other displayed versions of that item. Close the calendar before choosing to decide later. After choosing, wait a few seconds for confirmation before closing RemNote. An interrupted shutdown can bring back the prompt. If the versions change while you’re deciding, reopen and review them again.
 
-The calendar uses separate revisions and a limited set of indexes for the month and list in the same synced storage. Each popup writes to a random subset of those indexes so two overlapping edits can both be found. This adds storage calls. Use one tab or device at a time when possible. RemNote does not provide an atomic save across tabs. Recovery depends on the host delivering the writes and the writers having distinct index sets. Multiple offline devices, more than two simultaneous editors and interrupted sync can still lose changes.
+The calendar uses separate revisions and a limited set of indexes for the month and list in the same synced storage. Each popup writes to a random subset of those indexes so two overlapping edits can both be found. This adds storage calls. After the last write, the calendar waits 3.5 seconds and checks the saved state again. Closing the browser before confirmation can interrupt a save. Use one tab or device at a time when possible. RemNote does not provide an atomic save across tabs. Recovery depends on the host delivering the writes and the writers having distinct index sets. Multiple offline devices, more than two simultaneous editors and interrupted sync can still lose changes.
 
 ## Troubleshooting and removal
 

@@ -50,11 +50,11 @@ function beforeConfirmation(signal: AbortSignal, duration = 450) {
   });
 }
 
-// A resolution ends with a second batch of writes retiring the old versions.
-// Guest can still restore those versions on an immediate process exit. Keep
-// the decision pending through a settling window, then read it back again.
-// This is a check on the host's visible state, not a disk or sync guarantee.
-const resolutionDelay = 3500;
+// Guest can roll back even acknowledged writes on immediate process exit.
+// Keep the UI pending after the *last* mutation, including retirements and
+// legacy cleanup. Re-read the revision and its compatibility key afterwards.
+// This checks the host's visible state, not a disk or sync guarantee.
+const settlementDelay = 3500;
 
 function sameChoices(a: readonly Mood[], b: readonly Mood[]) {
   return a.length === b.length && a.every((choice, i) => sameMood(choice, b[i]));
@@ -154,8 +154,10 @@ export async function openStore({ kb, storage }: Host, signal: AbortSignal) {
     await beforeConfirmation(signal);
     if (!(await lists.read()).some(r => r.id === id && sameChoices(r.value, choices))) throw new SaveConflict();
     await lists.retire(active);
-    if (resolving) await beforeConfirmation(signal, resolutionDelay);
-    if (!sameChoices(await savedList(), choices) || !sameChoices(await readChoices(), choices)) throw new SaveConflict();
+    await beforeConfirmation(signal, settlementDelay);
+    const settled = await lists.read();
+    if (!settled.some(r => r.id === id) || settled.some(r => !sameChoices(r.value, choices)) ||
+        !sameChoices(await savedList(), choices)) throw new SaveConflict();
   }
   async function legacyMonth(date: Day) {
     if (!isValidDay(date)) throw Error('Invalid date');
@@ -209,7 +211,7 @@ export async function openStore({ kb, storage }: Host, signal: AbortSignal) {
         else entries[day] = entry;
       }
     }
-    return { entries, selected };
+    return { entries, selected, active };
   }
 
   async function read(date: Day, loading?: AbortSignal) {
@@ -251,22 +253,31 @@ export async function openStore({ kb, storage }: Host, signal: AbortSignal) {
       throw new SaveConflict();
     }
     const changed = !!resolving || !sameMood(before, mood);
+    let id: string | undefined;
     if (changed) {
       if (!resolving && displayed && !sameMood(before, savedMood(displayed[date.day]))) throw new SaveConflict();
-      const id = await edits.publish(active, value, () => storage.setSynced(dayKey(date), value.entry));
+      id = await edits.publish(active, value, () => storage.setSynced(dayKey(date), value.entry));
       await beforeConfirmation(signal);
       if (!(await edits.read()).some(r => r.id === id && r.value.day === date.day && sameDay(r.value, value))) {
         throw new SaveConflict();
       }
       await edits.retire(previous);
-      if (resolving) await beforeConfirmation(signal, resolutionDelay);
     }
-    const { entries, selected } = await readMonth(date);
-    if (entries.conflicts?.[date.day] || !sameMood(savedMood(entries[date.day]), mood) ||
-        (changed && (selected === undefined || !sameDay(value, { day: date.day, entry: selected })))) {
-      throw new SaveConflict();
+    async function confirmedMonth() {
+      const result = await readMonth(date);
+      const { entries, selected } = result;
+      if (entries.conflicts?.[date.day] || !sameMood(savedMood(entries[date.day]), mood) ||
+          (id && (!result.active.some(r => r.id === id && r.value.day === date.day) ||
+            selected === undefined || !sameDay(value, { day: date.day, entry: selected })))) {
+        throw new SaveConflict();
+      }
+      return result;
     }
-    if (!mood && original !== undefined && selected === 'cleared') await pruneLegacy(date, original);
+    const cleanup = !mood && original !== undefined;
+    if (cleanup && (await confirmedMonth()).selected === 'cleared') await pruneLegacy(date, original);
+    if (changed || cleanup) await beforeConfirmation(signal, settlementDelay);
+    const { entries } = await confirmedMonth();
+    if (cleanup && (await legacyMonth(date))[date.day] !== undefined) throw new LegacyClearError();
     return entries;
   }
   return { read, save, readChoices, loadChoices, saveChoices };
