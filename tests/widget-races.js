@@ -74,6 +74,41 @@ async function run() {
   await until(() => query('[role="alert"]'));
   check(document.activeElement === save, 'Failed save lost keyboard focus');
   unmount();
+
+  // A pointer on a heading sends keyboard focus to its nearest focusable ancestor.
+  const press = (key, shiftKey = false) => document.activeElement.dispatchEvent(
+    new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true }));
+  const closes = [];
+  host.widget.closePopup = async restore => {
+    closes.push(restore);
+    await pause();
+    throw Error('Synthetic host failure');
+  };
+  calendar();
+  await until(() => query('.choices button[aria-disabled=false]'));
+  query('.settings').click();
+  const form = query('form');
+  form.focus();
+  check(document.activeElement === form && form.tabIndex === -1, 'Customize text cannot receive keyboard focus');
+  press('Escape');
+  check(!query('form') && !closes.length && document.activeElement === query('.settings'), 'Customize Escape must cancel only');
+  const dialog = query('[role=dialog]');
+  dialog.focus();
+  check(document.activeElement === dialog && dialog.tabIndex === -1, 'Calendar text cannot receive keyboard focus');
+  press('Tab', true);
+  check(document.activeElement === query('.settings'), 'Shift+Tab escaped the dialog');
+  dialog.focus();
+  press('Escape');
+  press('Escape');
+  check(closes.length === 1 && closes[0], 'Expected one pending close that restores focus');
+  release();
+  await until(() => query('[role="alert"]'));
+  check(!query('[role="alert"]').textContent.includes('Synthetic'), 'Close failure exposed host details');
+  host.widget.closePopup = async restore => { closes.push(restore); };
+  query('[aria-label="Close calendar"]').click();
+  await frame();
+  check(closes.length === 2 && closes[1] && !query('[role="alert"]'), 'Could not retry closing the popup');
+  unmount();
 }
 
 const output = query('#result');

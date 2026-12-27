@@ -149,6 +149,8 @@ function Calendar() {
   const plugin = usePlugin();
   const [session, setSession] = useState<Session>();
   const [failed, setFailed] = useState(false);
+  const [closeFailed, setCloseFailed] = useState(false);
+  const closing = useRef(false);
   useLayoutEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
@@ -161,10 +163,25 @@ function Calendar() {
       if (!signal.aborted) setSession({ initial, store, signal, palette });
     }
     start().catch(() => { if (!signal.aborted) setFailed(true); });
-    return () => controller.abort();
+    return () => {
+      closing.current = false;
+      controller.abort();
+    };
   }, [plugin]);
 
-  const close = () => plugin.widget.closePopup(true);
+  async function close() {
+    if (closing.current) return;
+    closing.current = true;
+    setCloseFailed(false);
+    try {
+      await plugin.widget.closePopup(true);
+    } catch {
+      if (closing.current) setCloseFailed(true);
+    } finally {
+      closing.current = false;
+    }
+  }
+
   function keyboard(event: KeyboardEvent<HTMLElement>) {
     if (event.key === 'Escape') {
       event.preventDefault();
@@ -173,18 +190,19 @@ function Calendar() {
       const buttons = event.currentTarget.querySelectorAll<HTMLElement>(
         'button:not([tabindex="-1"]):enabled, input:enabled, select:enabled');
       const first = buttons[0], last = buttons[buttons.length - 1];
-      if (event.target === (event.shiftKey ? first : last)) {
+      if (event.target === event.currentTarget || event.target === (event.shiftKey ? first : last)) {
         event.preventDefault();
         (event.shiftKey ? last : first).focus();
       }
     }
   }
-  return <main className="mood" role="dialog" aria-modal="true" aria-labelledby="title" onKeyDown={keyboard}>
+  return <main className="mood" role="dialog" aria-modal="true" aria-labelledby="title" tabIndex={-1} onKeyDown={keyboard}>
     <header>
       <img src="./logo.svg" width="24" height="24" alt="" />
       <h1 id="title">Daily Mood Calendar</h1>
       <button autoFocus className="icon" aria-label="Close calendar" onClick={close}>×</button>
     </header>
+    {closeFailed && <div role="alert">Couldn’t close the calendar. Try closing it again.</div>}
     {session ? <Month {...session} /> : failed ? <p role="alert">Couldn’t read this knowledge base or its mood settings. Close and reopen the calendar.</p> : <p role="status">Loading…</p>}
   </main>;
 }

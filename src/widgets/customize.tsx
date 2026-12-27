@@ -52,7 +52,7 @@ export function Customize({ choices, store, signal, finish }: Props) {
     }
   }
 
-  return <form className="customize" ref={form} onSubmit={save} onKeyDown={event => {
+  return <form className="customize" ref={form} tabIndex={-1} onSubmit={save} onKeyDown={event => {
     if (event.key === 'Escape') {
       event.stopPropagation();
       event.preventDefault();

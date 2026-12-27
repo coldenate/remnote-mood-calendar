@@ -8,4 +8,4 @@ Keep changes focused. Include a test that fails before a bug fix. Use the public
 
 Describe any storage, permission or migration changes and update the README and changelog. Use fictional content in examples. Keep credentials, builds, local paths and recordings out of the repository.
 
-For a standalone browser regression check, run `node tests/widget-races.mjs > mood-widgets.html` from the project root and open the generated file in a browser. The page runs the real React widgets with a synthetic SDK and reports **PASS** or the first failure. It checks month changes, closing widgets while reads are in flight and keyboard focus after a failed save. Keep the generated file out of commits.
+For a standalone browser regression check, run `node tests/widget-races.mjs > mood-widgets.html` from the project root and open the generated file in a browser. The page runs the real React widgets with a synthetic SDK and reports **PASS** or the first failure. It checks month changes, closing widgets while reads are in flight, keyboard focus after a failed save, Escape in the dialog and form, and retrying a failed close. Keep the generated file out of commits.
