@@ -488,12 +488,18 @@ test('a legacy clear never discards a newer adjacent edit before cleanup', async
   const month = 'mood:v1:A:2024-02';
   f.user.set(month, { 2: 'Okay', 4: 'Good' });
   const get = f.host.storage.getSynced;
+  let checks = 0;
   f.host.storage.getSynced = async <T>(key: string | undefined) => {
-    if (key?.endsWith('-02-09')) f.user.set(month, { 2: 'Okay', 4: 'Great', 9: 'Difficult' });
+    // Inject the other editor's change once, before cleanup. Replaying the
+    // entire old month after cleanup is a separate rollback case below.
+    if (key?.endsWith('-02-09') && ++checks === 1) {
+      f.user.set(month, { 2: 'Okay', 4: 'Great', 9: 'Difficult' });
+    }
     return get<T>(key);
   };
   const store = await f.open();
   await store.save({ ...leap, day: 2 }, undefined, { 2: 'Okay', 4: 'Good' });
+  assert.equal(checks, 2, 'checked both before and after cleanup');
   assert.deepEqual(f.user.get(month), { 4: 'Great', 9: 'Difficult' });
 });
 
