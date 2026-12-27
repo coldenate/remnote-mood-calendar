@@ -1,12 +1,12 @@
 # Daily Mood Calendar
 
-## 1.1.0 · Unreleased
+## 1.1.0
 
-Licensed the plugin under MIT and included the license in the installation ZIP.
+Added a RemNote Guest screenshot, a quick start guide and direct links to support and version history. Included the MIT license in the plugin package.
 
-Expanded customizable moods with support for existing entries. Updated the plugin icon and illustrated README.
+Expanded customizable moods with support for existing entries. Updated the plugin icon and user guide.
 
-The calendar now checks for conflicting changes before and after saving a mood or list. It also rejects invalid dates and knowledge base identifiers before accessing stored entries.
+The calendar checks for overlapping saves. You can review competing versions of a day or mood list and choose which one to keep. It also rejects invalid dates and knowledge base identifiers before accessing stored entries.
 
 New mood names cannot use invisible filler characters to appear blank, duplicate another name or mimic a calendar status. Previously saved lists and entries remain readable.
 

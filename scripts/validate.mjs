@@ -16,7 +16,10 @@ const { major, minor, patch } = manifest.version;
 const pkg = require('../package.json');
 if (pkg.name !== manifest.id || pkg.author !== manifest.author || pkg.version !== `${major}.${minor}.${patch}` ||
     pkg.dependencies[sdk.name] !== sdk.version) throw Error('Package or SDK mismatch');
-for (const path of ['README.md', 'public/logo.svg', 'public/walkthrough.svg', 'THIRD_PARTY_NOTICES.txt']) {
+for (const path of ['README.md', 'public/logo.svg', 'THIRD_PARTY_NOTICES.txt']) {
   if (!readFileSync(path, 'utf8').trim()) throw Error(`Empty ${path}`);
+}
+if (!readFileSync('public/screenshot.png').subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))) {
+  throw new Error('Invalid README screenshot');
 }
 console.log('Manifest: OK');
