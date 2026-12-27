@@ -61,7 +61,7 @@ export function Customize({ choices, store, signal, finish }: Props) {
   }}>
     <h2>Customize moods</h2>
     <p id="list-sync">Keep {minChoices}–{maxChoices} moods. Saved days keep their original labels.
-      Edit this list in one tab or device at a time. Another save can replace yours.</p>
+      Use one tab or device at a time. Reopen to review overlapping saves.</p>
     <fieldset disabled={saving} aria-describedby="list-sync">
       <legend>Mood names and colors</legend>
       {draft.map((item, i) => <div className="mood-row" key={item.id}>

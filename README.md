@@ -49,14 +49,22 @@ Your mood list and recorded days live in **RemNote’s synced user plugin storag
 
 Opening reads the list and displayed month. Older monthly records remain readable. Each month loads its older record and the 28–31 possible dates in small batches. A new entry takes precedence over an older value. Browsing doesn’t save anything or create daily notes. Calendar dates stay fixed across time zones. After midnight choose **Today** again. The calendar makes no health assessments.
 
-Wait for **Saving…** to finish. The calendar checks the latest available value before and after a save. Reopen it to see updates from other tabs. If a conflict appears, check the latest entry before trying again. Avoid editing the **same date or the mood list** at the same time in two tabs or on different devices. A later sync can replace a competing change without a warning, especially after offline use.
+## Recover overlapping saves
+
+After editing, wait for **Saving…** to finish. If another tab was open, let it finish too and reopen the calendar. A stale save can be refused. If two different edits were recorded, the calendar keeps them for review.
+
+- Select a day marked **!**. Choose the entry to keep, or **Keep day cleared** if one edit was a clear. Edits to other days stay in place.
+- For competing lists, review the names and colors. Choose **Keep list** for the complete list you want. Historical entries keep their original labels.
+- Choosing a version discards the other displayed versions of that item. Close the calendar to decide later. If the versions change while you’re deciding, reopen and review them again.
+
+The calendar uses separate revisions and a limited set of indexes for the month and list in the same synced storage. Each popup writes to a random subset of those indexes so two overlapping edits can both be found. This adds storage calls. Use one tab or device at a time when possible. RemNote does not provide an atomic save across tabs. Recovery depends on the host delivering the writes and the writers having distinct index sets. Multiple offline devices, more than two simultaneous editors and interrupted sync can still lose changes.
 
 ## Troubleshooting and removal
 
 - **Missing button or unverified date?** Run the omnibar command and select the date explicitly. A title alone cannot identify a daily document.
 - **Read or save error?** Retry a failed month read, or close and reopen in the intended knowledge base before editing again. Unreadable months are not treated as empty.
-- **Upgrading?** Use this build on all devices before editing. Earlier builds that saved a whole month at once cannot see separate day edits or clears. They may display outdated values. An older value can remain in the monthly record when you replace it.
-- **Remove data.** Clear each marked day in each relevant month and knowledge base. Clear also tries to remove an older copy of that date. If you see a removal warning, press Clear again while the dialog is still open. Restore and save the defaults to replace custom settings. Empty month records and cleared-date markers can remain. Then disable or uninstall in **Settings → Plugins**. Uninstalling alone is not a data-deletion method.
+- **Upgrading?** Use this build on all devices before editing. Earlier builds cannot show conflicting versions. Builds that saved a whole month at once cannot see separate day edits or clears. They may display outdated values. An older value can remain in the monthly record when you replace it.
+- **Remove data.** Resolve any conflicts first. Clear each marked day in each relevant month and knowledge base. Clear also tries to remove an older copy of that date. If you see a removal warning, press Clear again while the dialog is still open. Restore and save the defaults to replace custom settings. Empty month records, revision IDs, cleared-date markers and a marker for each retired edit can remain. Then disable or uninstall in **Settings → Plugins**. Uninstalling alone is not a data-deletion method.
 
 ## License
 
