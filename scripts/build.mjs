@@ -3,7 +3,7 @@ import { zipSync } from 'fflate';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
 const files = {};
-for (const name of ['manifest.json', 'index.html', 'App.css', 'logo.svg', 'screenshot.png']) {
+for (const name of ['manifest.json', 'index.html', 'App.css', 'logo.svg', 'logo.png', 'screenshot.png']) {
   files[name] = readFileSync(`public/${name}`);
 }
 // The install ZIP flattens public/ into its root.

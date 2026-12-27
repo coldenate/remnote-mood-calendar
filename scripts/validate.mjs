@@ -19,7 +19,9 @@ if (pkg.name !== manifest.id || pkg.author !== manifest.author || pkg.version !=
 for (const path of ['README.md', 'public/logo.svg', 'THIRD_PARTY_NOTICES.txt']) {
   if (!readFileSync(path, 'utf8').trim()) throw Error(`Empty ${path}`);
 }
-if (!readFileSync('public/screenshot.png').subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))) {
-  throw new Error('Invalid README screenshot');
+for (const path of ['public/logo.png', 'public/screenshot.png']) {
+  if (!readFileSync(path).subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))) {
+    throw new Error(`Invalid PNG: ${path}`);
+  }
 }
 console.log('Manifest: OK');
