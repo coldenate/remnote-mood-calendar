@@ -9,7 +9,7 @@ Choose one mood for a day in RemNote. Review the month, correct an earlier day, 
 ## Open your calendar
 
 1. Install the built plugin using the instructions below. Open a daily document and click **Daily Mood Calendar** under its title. Or run **Daily Mood Calendar** in the omnibar to start at local today.
-2. Check the full date under the grid. Select **Very low**, **Difficult**, **Okay**, **Good** or **Great**. The choice saves immediately. A plain number means **Unrecorded**; a shape marks a recorded day. Select any day to read its label.
+2. Check the full date under the grid. Select **Very low**, **Difficult**, **Okay**, **Good** or **Great**. Saving starts immediately. Allow a few seconds for **Saving…** to finish before closing the calendar or RemNote. A plain number means **Unrecorded**. A shape marks a recorded day. Select any day to read its label.
 3. Use the month arrows to look back. Choose another mood to correct that day, or **Clear** to remove just that entry. **Today** returns to the current local date.
 
 ![Illustrated example: choose Good on May 8, rename it Calm with a teal hexagon, then record Calm on May 9. May 8 still displays Good with a green circle.](public/walkthrough.svg)
@@ -45,16 +45,27 @@ Validation uses the pinned RemNote SDK. Build writes `PluginZip.zip` and `dist/`
 
 The sandbox requests **Read** for the Daily Document powerup and **Read** for knowledge base information. Opening from a daily note checks that document’s date property, not its title. The knowledge base ID separates your data. There are no document writes, note scans, analytics, exports or external services.
 
-Your mood list and recorded days live in **RemNote’s synced user plugin storage**. Each knowledge base has its own list and one record per edited month. A day stores the choice, including its original name and color when customized. There is no journal text field. Names can sync with your account, so avoid sensitive details. This is not a separate encrypted vault.
+Your mood list and recorded days live in **RemNote’s synced user plugin storage**. Each knowledge base has its own list. Edits to different days are saved separately so one day’s change cannot replace another day’s entry. Each day keeps the choice, including its original name and color when customized. There is no journal text field. Names can sync with your account, so avoid sensitive details. This is not a separate encrypted vault.
 
-Opening reads the list and displayed month. Browsing doesn’t save anything or create daily notes. Avoid simultaneous edits to the same month or list on different devices: the last sync can replace another edit. Reopen to refresh. Calendar dates stay fixed across time zones; after midnight choose **Today** again. The calendar makes no health assessments.
+Opening reads the list and displayed month. Older monthly records remain readable. Each month loads its older record and the 28–31 possible dates in small batches. A new entry takes precedence over an older value. Browsing doesn’t save anything or create daily notes. Calendar dates stay fixed across time zones. After midnight choose **Today** again. The calendar makes no health assessments.
+
+## Recover overlapping saves
+
+After editing, wait for **Saving…** to finish. If another tab was open, let it finish too and reopen the calendar. A stale save can be refused. If two different edits were recorded, the calendar keeps them for review.
+
+- Select a day marked **!**. Choose the entry to keep, or **Keep day cleared** if one edit was a clear. Edits to other days stay in place.
+- For competing lists, review the names and colors. Choose **Keep list** for the complete list you want. Historical entries keep their original labels.
+- Choosing a version discards the other displayed versions of that item. Close the calendar before choosing to decide later. After choosing, wait a few seconds for confirmation before closing RemNote. An interrupted shutdown can bring back the prompt. If the versions change while you’re deciding, reopen and review them again.
+
+The calendar uses separate revisions and a limited set of indexes for the month and list in the same synced storage. Each popup writes to a random subset of those indexes so two overlapping edits can both be found. This adds storage calls. After the last write, the calendar waits 3.5 seconds and checks the saved state again. Closing the browser before confirmation can interrupt a save. Use one tab or device at a time when possible. RemNote does not provide an atomic save across tabs. Recovery depends on the host delivering the writes and the writers having distinct index sets. Multiple offline devices, more than two simultaneous editors and interrupted sync can still lose changes.
 
 ## Troubleshooting and removal
 
 - **Missing button or unverified date?** Run the omnibar command and select the date explicitly. A title alone cannot identify a daily document.
-- **Read or save error?** Retry a failed month read, or close and reopen in the intended knowledge base before editing again. Unreadable months are not treated as empty. Avoid switching back to version 1.0; it cannot read the new choices.
-- **Remove data:** Clear each marked day in each relevant month and knowledge base. Restore and save the defaults to replace custom settings. Empty month records can remain. Then disable or uninstall in **Settings → Plugins**. Uninstalling alone is not a data-deletion method.
+- **Read or save error?** Retry a failed month read, or close and reopen in the intended knowledge base before editing again. Unreadable months are not treated as empty.
+- **Upgrading?** Use this build on all devices before editing. Earlier builds cannot show conflicting versions. Builds that saved a whole month at once cannot see separate day edits or clears. They may display outdated values. An older value can remain in the monthly record when you replace it.
+- **Remove data.** Resolve any conflicts first. Clear each marked day in each relevant month and knowledge base. Clear also tries to remove an older copy of that date. If you see a removal warning, press Clear again while the dialog is still open. Restore and save the defaults to replace custom settings. Empty month records, revision IDs, cleared-date markers and a marker for each retired edit can remain. Then disable or uninstall in **Settings → Plugins**. Uninstalling alone is not a data-deletion method.
 
 ## License
 
-The project is `UNLICENSED`; no general license is granted for its original code or artwork. Bundled dependencies retain their respective licenses. See [third-party notices](THIRD_PARTY_NOTICES.txt).
+Copyright © 2026 coldenate. This plugin is available under the [MIT License](LICENSE.txt). Bundled dependencies retain their own licenses. See the [third-party notices](THIRD_PARTY_NOTICES.txt).

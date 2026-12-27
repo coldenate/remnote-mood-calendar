@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { renderWidget, usePlugin, WidgetLocation } from '@remnote/plugin-sdk';
 import { arrowDestination, calendarDate, daysInMonth, monthKey, move, parseDay, today, type Day } from '../calendar.ts';
-import { openStore, type Entries, type Store } from '../storage.ts';
+import { LegacyClearError, openStore, SaveConflict, dayOptions, listOptions, type Entries, type Palette, type Store } from '../storage.ts';
 import { resolveMood, sameMood, type Mood } from '../moods.ts';
 import { Customize } from './customize.tsx';
 
@@ -13,10 +13,11 @@ function Mark({ mood }: { mood: Mood }) {
   return <span className={`mark ${mood.color}`} aria-hidden="true" />;
 }
 
-interface Session { store: Store; initial?: Day; signal: AbortSignal; palette: readonly Mood[] }
+interface Session { store: Store; initial?: Day; signal: AbortSignal; palette: Palette }
 
 function Month({ store, initial, signal, palette }: Session) {
-  const [choices, setChoices] = useState(palette);
+  const [choices, setChoices] = useState(palette.choices);
+  const [listConflict, setListConflict] = useState(palette.conflicts);
   const [editing, setEditing] = useState(false);
   const customizeButton = useRef<HTMLButtonElement>(null);
   const returning = useRef(false);
@@ -36,19 +37,21 @@ function Month({ store, initial, signal, palette }: Session) {
   const dayButton = useRef<HTMLButtonElement>(null);
   const month = monthKey(cursor);
   const now = today();
+  const conflict = selected ? entries?.conflicts?.[cursor.day] : undefined;
   const saved = selected ? entries?.[cursor.day] : undefined;
   const mood = saved === undefined ? undefined : resolveMood(saved);
   const historical = mood && !choices.some(choice => sameMood(choice, mood));
   const first = (calendarDate({ ...cursor, day: 1 }).getUTCDay() + 6) % 7;
 
-  useEffect(() => {
-    let current = true;
-    store.read(cursor).then(value => {
-      if (current) setEntries(value);
+  // Retire the old read during the month switch, before its promise can resolve.
+  useLayoutEffect(() => {
+    const loading = new AbortController();
+    store.read(cursor, loading.signal).then(value => {
+      if (!loading.signal.aborted) setEntries(value);
     }, () => {
-      if (current) setError('Couldn’t read this month. Retry or reopen the calendar.');
+      if (!loading.signal.aborted) setError('Couldn’t read this month. Retry or reopen the calendar.');
     });
-    return () => { current = false; };
+    return () => loading.abort();
   }, [month, store, retry]);
 
   useLayoutEffect(() => {
@@ -67,15 +70,40 @@ function Month({ store, initial, signal, palette }: Session) {
     setSelected(true);
   }
 
-  async function record(value?: Mood) {
-    if (!entries || !selected || saving || sameMood(value, mood)) return;
+  async function recoverList(value: readonly Mood[]) {
+    if (saving || !listConflict) return;
     setSaving(true);
     setError('');
     try {
-      const next = await store.save(cursor, value);
-      if (!signal.aborted) setEntries(next);
-    } catch {
-      if (!signal.aborted) setError('Couldn’t save. Reopen the calendar to check your entry.');
+      await store.saveChoices(value, undefined, listConflict);
+      if (signal.aborted) return;
+      setChoices(value);
+      setListConflict(undefined);
+      dayButton.current?.focus();
+    } catch (reason) {
+      if (!signal.aborted) dayButton.current?.focus();
+      if (!signal.aborted) setError(reason instanceof SaveConflict ? reason.message :
+        'Couldn’t confirm your list. Reopen the calendar to review both versions.');
+    } finally {
+      if (!signal.aborted) setSaving(false);
+    }
+  }
+
+  async function record(value?: Mood, resolve = false) {
+    if (!entries || !selected || saving || !!conflict !== resolve ||
+        (!resolve && (listConflict || sameMood(value, mood)))) return;
+    setSaving(true);
+    setError('');
+    try {
+      const next = await store.save(cursor, value, entries, conflict);
+      if (!signal.aborted) {
+        setEntries(next);
+        if (resolve) dayButton.current?.focus();
+      }
+    } catch (reason) {
+      if (resolve && !signal.aborted) dayButton.current?.focus();
+      if (!signal.aborted) setError(reason instanceof SaveConflict || reason instanceof LegacyClearError ? reason.message :
+        'Couldn’t confirm the save. Reopen the calendar to check your entry.');
     } finally {
       if (!signal.aborted) setSaving(false);
     }
@@ -105,7 +133,7 @@ function Month({ store, initial, signal, palette }: Session) {
         const here = day === cursor.day;
         const value = entries?.[day];
         const entry = value === undefined ? undefined : resolveMood(value);
-        const status = entries ? entry?.name ?? 'Unrecorded' : 'Not loaded';
+        const status = entries?.conflicts?.[day] ? 'Conflicting edits' : entries ? entry?.name ?? 'Unrecorded' : 'Not loaded';
         return <button key={day} className={`day ${entry?.color ?? ''}`}
           style={day === 1 ? { gridColumnStart: first + 1 } : undefined}
           aria-label={`${fullDate.format(calendarDate(date))}, ${status}`}
@@ -120,23 +148,43 @@ function Month({ store, initial, signal, palette }: Session) {
               select(target, true);
             }
           }}>
-          {day}{entry && <Mark mood={entry} />}
+          {day}{entries?.conflicts?.[day] && <strong aria-hidden="true">!</strong>}{entry && <Mark mood={entry} />}
         </button>;
       })}
     </div>
     <div className="editor">
       <div className="summary" role="status">
         <strong>{selected ? fullDate.format(calendarDate(cursor)) : 'Choose a date'}</strong>
-        <span>{!selected ? 'This note has no verified date.' : saving ? 'Saving…' : entries ? mood?.name ?? 'Unrecorded' : error ? 'Unavailable' : 'Loading…'}</span>
+        <span>{!selected ? 'This note has no verified date.' : saving ? 'Saving…' : conflict ? 'Conflicting edits' : entries ? mood?.name ?? 'Unrecorded' : error ? 'Unavailable' : 'Loading…'}</span>
         {historical && <span>Saved with an earlier mood list</span>}
       </div>
-      <button className="clear" aria-disabled={disabled || !mood} onClick={() => record()}>Clear</button>
-      <div className="choices" role="group" aria-label="Mood for selected date">
+      {conflict && <section className="recover day-conflict" aria-label="Conflicting day edits">
+        <strong>{saving ? 'Confirming your choice…' : 'Which entry should stay?'}</strong>
+        <span>Choose one to discard the other edits, or close to decide later.</span>
+        {dayOptions(conflict).map(({ id, value: { entry } }) => {
+          const option = entry === 'cleared' ? undefined : resolveMood(entry);
+          return <button key={id} disabled={saving} onClick={() => record(option, true)}>
+            {option ? `Keep ${option.name} (${option.color})` : 'Keep day cleared'}
+          </button>;
+        })}
+      </section>}
+      {!conflict && !listConflict && <>
+      <button className="clear" aria-describedby="day-sync" aria-disabled={disabled || !mood} onClick={() => record()}>Clear</button>
+      <div className="choices" role="group" aria-label="Mood for selected date" aria-describedby="day-sync">
         {choices.map(choice => <button key={choice.id} className={choice.color} aria-pressed={sameMood(choice, mood)}
           aria-disabled={disabled} onClick={() => record(choice)}><Mark mood={choice} /><span>{choice.name}</span></button>)}
       </div>
+      </>}
     </div>
-    <button className="settings" ref={customizeButton} disabled={saving} onClick={() => setEditing(true)}>Customize moods</button>
+    {listConflict ? <section className="recover list-conflict" aria-label="Conflicting mood lists">
+      <strong role="status">{saving ? 'Confirming your choice…' : 'Which mood list should stay?'}</strong>
+      <span>Keep one list to discard the others, or close to decide later. Recorded days stay the same.</span>
+      {listOptions(listConflict).map(({ id, value }, i) =>
+        <button key={id} disabled={saving} onClick={() => recoverList(value)}>
+          Keep list {i + 1} · {value.map(item => `${item.name} (${item.color})`).join(', ')}
+        </button>)}
+    </section> : <button className="settings" ref={customizeButton} disabled={saving} onClick={() => setEditing(true)}>Customize moods</button>}
+    <p className="sync-note" id="day-sync">Use one tab or device at a time. Reopen to review overlapping saves. Select a day marked ! to choose which entry to keep.</p>
     {error && <div role="alert">{error} {!entries && <button onClick={() => {
       setError(''); setRetry(retry + 1);
     }}>Retry</button>}</div>}
@@ -147,21 +195,39 @@ function Calendar() {
   const plugin = usePlugin();
   const [session, setSession] = useState<Session>();
   const [failed, setFailed] = useState(false);
-  useEffect(() => {
+  const [closeFailed, setCloseFailed] = useState(false);
+  const closing = useRef(false);
+  useLayoutEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
     async function start() {
       const { contextData } = await plugin.widget.getWidgetContext<WidgetLocation.Popup>();
+      if (signal.aborted) return;
       const initial = contextData?.today === true ? today() : parseDay(contextData?.date);
       const store = await openStore(plugin, signal);
-      const palette = await store.readChoices();
+      const palette = await store.loadChoices();
       if (!signal.aborted) setSession({ initial, store, signal, palette });
     }
     start().catch(() => { if (!signal.aborted) setFailed(true); });
-    return () => controller.abort();
+    return () => {
+      closing.current = false;
+      controller.abort();
+    };
   }, [plugin]);
 
-  const close = () => plugin.widget.closePopup(true);
+  async function close() {
+    if (closing.current) return;
+    closing.current = true;
+    setCloseFailed(false);
+    try {
+      await plugin.widget.closePopup(true);
+    } catch {
+      if (closing.current) setCloseFailed(true);
+    } finally {
+      closing.current = false;
+    }
+  }
+
   function keyboard(event: KeyboardEvent<HTMLElement>) {
     if (event.key === 'Escape') {
       event.preventDefault();
@@ -170,18 +236,19 @@ function Calendar() {
       const buttons = event.currentTarget.querySelectorAll<HTMLElement>(
         'button:not([tabindex="-1"]):enabled, input:enabled, select:enabled');
       const first = buttons[0], last = buttons[buttons.length - 1];
-      if (event.target === (event.shiftKey ? first : last)) {
+      if (event.target === event.currentTarget || event.target === (event.shiftKey ? first : last)) {
         event.preventDefault();
         (event.shiftKey ? last : first).focus();
       }
     }
   }
-  return <main className="mood" role="dialog" aria-modal="true" aria-labelledby="title" onKeyDown={keyboard}>
+  return <main className="mood" role="dialog" aria-modal="true" aria-labelledby="title" tabIndex={-1} onKeyDown={keyboard}>
     <header>
       <img src="./logo.svg" width="24" height="24" alt="" />
       <h1 id="title">Daily Mood Calendar</h1>
       <button autoFocus className="icon" aria-label="Close calendar" onClick={close}>×</button>
     </header>
+    {closeFailed && <div role="alert">Couldn’t close the calendar. Try closing it again.</div>}
     {session ? <Month {...session} /> : failed ? <p role="alert">Couldn’t read this knowledge base or its mood settings. Close and reopen the calendar.</p> : <p role="status">Loading…</p>}
   </main>;
 }

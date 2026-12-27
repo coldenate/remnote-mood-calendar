@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { choiceError, colors, defaults, maxChoices, maxName, minChoices, newMood, normalizeName, type Color, type Mood } from '../moods.ts';
-import type { Store } from '../storage.ts';
+import { SaveConflict, type Store } from '../storage.ts';
 
 interface Props {
   choices: readonly Mood[];
@@ -14,6 +14,11 @@ export function Customize({ choices, store, signal, finish }: Props) {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const form = useRef<HTMLFormElement>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    // Disabling a focused form control while saving can move focus outside the dialog.
+    if (!saving && error && document.activeElement === document.body) saveButton.current?.focus();
+  }, [saving, error]);
   const focusRow = useRef<number>();
   useLayoutEffect(() => {
     if (focusRow.current !== undefined) {
@@ -36,17 +41,18 @@ export function Customize({ choices, store, signal, finish }: Props) {
     if (issue) return setError(issue);
     setSaving(true);
     try {
-      await store.saveChoices(next);
+      await store.saveChoices(next, choices);
       if (!signal.aborted) finish(next);
-    } catch {
+    } catch (reason) {
       if (!signal.aborted) {
         setSaving(false);
-        setError('Couldn’t save moods. Reopen the calendar to check your settings.');
+        setError(reason instanceof SaveConflict ? reason.message :
+          'Couldn’t confirm the save. Reopen the calendar to check your settings.');
       }
     }
   }
 
-  return <form className="customize" ref={form} onSubmit={save} onKeyDown={event => {
+  return <form className="customize" ref={form} tabIndex={-1} onSubmit={save} onKeyDown={event => {
     if (event.key === 'Escape') {
       event.stopPropagation();
       event.preventDefault();
@@ -54,8 +60,9 @@ export function Customize({ choices, store, signal, finish }: Props) {
     }
   }}>
     <h2>Customize moods</h2>
-    <p>Keep {minChoices}–{maxChoices} moods. Changes apply to future choices, not saved days.</p>
-    <fieldset disabled={saving}>
+    <p id="list-sync">Keep {minChoices}–{maxChoices} moods. Saved days keep their original labels.
+      Use one tab or device at a time. Reopen to review overlapping saves.</p>
+    <fieldset disabled={saving} aria-describedby="list-sync">
       <legend>Mood names and colors</legend>
       {draft.map((item, i) => <div className="mood-row" key={item.id}>
         <input aria-label={`Mood ${i + 1} name`} autoFocus={i === 0} value={item.name} maxLength={maxName}
@@ -78,7 +85,7 @@ export function Customize({ choices, store, signal, finish }: Props) {
     {error && <div role="alert">{error}</div>}
     <div className="actions">
       <button type="button" disabled={saving} onClick={() => finish()}>Cancel</button>
-      <button type="submit" className="primary" disabled={saving}>{saving ? 'Saving…' : 'Save moods'}</button>
+      <button ref={saveButton} type="submit" className="primary" disabled={saving}>{saving ? 'Saving…' : 'Save moods'}</button>
     </div>
   </form>;
 }
