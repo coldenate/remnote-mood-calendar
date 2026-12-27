@@ -68,4 +68,4 @@ The calendar uses separate revisions and a limited set of indexes for the month 
 
 ## License
 
-The project is `UNLICENSED`; no general license is granted for its original code or artwork. Bundled dependencies retain their respective licenses. See [third-party notices](THIRD_PARTY_NOTICES.txt).
+Copyright © 2026 coldenate. This plugin is available under the [MIT License](LICENSE.txt). Bundled dependencies retain their own licenses. See the [third-party notices](THIRD_PARTY_NOTICES.txt).

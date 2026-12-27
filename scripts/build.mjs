@@ -7,6 +7,7 @@ for (const name of ['manifest.json', 'index.html', 'App.css', 'logo.svg', 'walkt
   files[name] = readFileSync(`public/${name}`);
 }
 // The install ZIP flattens public/ into its root.
+files['LICENSE.txt'] = readFileSync('LICENSE.txt');
 files['README.md'] = Buffer.from(readFileSync('README.md', 'utf8').replaceAll('](public/', ']('));
 files['THIRD_PARTY_NOTICES.txt'] = readFileSync('THIRD_PARTY_NOTICES.txt');
 

@@ -4,7 +4,7 @@
   "private": true,
   "author": "coldenate",
   "description": "Track a daily mood with customizable names and colors. Review or correct past days in a private monthly calendar.",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "type": "module",
   "engines": { "node": ">=22.15" },
   "scripts": {
