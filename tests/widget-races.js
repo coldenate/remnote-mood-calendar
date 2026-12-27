@@ -63,7 +63,13 @@ async function run() {
   host.storage.setSynced = async () => { await pause(); throw Error('Save failed'); };
   calendar();
   await until(() => query('.choices button[aria-disabled=false]'));
+  const warns = group => {
+    const id = query(group).getAttribute('aria-describedby');
+    return id && document.getElementById(id)?.textContent.includes('one tab or device');
+  };
+  check(warns('.choices'), 'Missing concurrent day edit notice');
   query('.settings').click();
+  check(warns('fieldset'), 'Missing concurrent list edit notice');
   query('.mood-row button').click();
   const save = query('[type=submit]');
   save.focus();

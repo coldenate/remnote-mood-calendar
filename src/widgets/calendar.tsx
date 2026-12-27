@@ -132,13 +132,14 @@ function Month({ store, initial, signal, palette }: Session) {
         <span>{!selected ? 'This note has no verified date.' : saving ? 'Saving…' : entries ? mood?.name ?? 'Unrecorded' : error ? 'Unavailable' : 'Loading…'}</span>
         {historical && <span>Saved with an earlier mood list</span>}
       </div>
-      <button className="clear" aria-disabled={disabled || !mood} onClick={() => record()}>Clear</button>
-      <div className="choices" role="group" aria-label="Mood for selected date">
+      <button className="clear" aria-describedby="day-sync" aria-disabled={disabled || !mood} onClick={() => record()}>Clear</button>
+      <div className="choices" role="group" aria-label="Mood for selected date" aria-describedby="day-sync">
         {choices.map(choice => <button key={choice.id} className={choice.color} aria-pressed={sameMood(choice, mood)}
           aria-disabled={disabled} onClick={() => record(choice)}><Mark mood={choice} /><span>{choice.name}</span></button>)}
       </div>
     </div>
     <button className="settings" ref={customizeButton} disabled={saving} onClick={() => setEditing(true)}>Customize moods</button>
+    <p className="sync-note" id="day-sync">Edit each date in one tab or device at a time. Another save can replace yours.</p>
     {error && <div role="alert">{error} {!entries && <button onClick={() => {
       setError(''); setRetry(retry + 1);
     }}>Retry</button>}</div>}

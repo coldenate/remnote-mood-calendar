@@ -9,7 +9,7 @@ Choose one mood for a day in RemNote. Review the month, correct an earlier day, 
 ## Open your calendar
 
 1. Install the built plugin using the instructions below. Open a daily document and click **Daily Mood Calendar** under its title. Or run **Daily Mood Calendar** in the omnibar to start at local today.
-2. Check the full date under the grid. Select **Very low**, **Difficult**, **Okay**, **Good** or **Great**. The choice saves immediately. A plain number means **Unrecorded**; a shape marks a recorded day. Select any day to read its label.
+2. Check the full date under the grid. Select **Very low**, **Difficult**, **Okay**, **Good** or **Great**. Saving starts immediately. Wait for **Saving…** to finish. A plain number means **Unrecorded**. A shape marks a recorded day. Select any day to read its label.
 3. Use the month arrows to look back. Choose another mood to correct that day, or **Clear** to remove just that entry. **Today** returns to the current local date.
 
 ![Illustrated example: choose Good on May 8, rename it Calm with a teal hexagon, then record Calm on May 9. May 8 still displays Good with a green circle.](public/walkthrough.svg)
@@ -45,7 +45,7 @@ Validation uses the pinned RemNote SDK. Build writes `PluginZip.zip` and `dist/`
 
 The sandbox requests **Read** for the Daily Document powerup and **Read** for knowledge base information. Opening from a daily note checks that document’s date property, not its title. The knowledge base ID separates your data. There are no document writes, note scans, analytics, exports or external services.
 
-Your mood list and recorded days live in **RemNote’s synced user plugin storage**. Each knowledge base has its own list. Edits to different days are saved separately so one day’s change cannot replace another day's entry. Each day keeps the choice, including its original name and color when customized. There is no journal text field. Names can sync with your account, so avoid sensitive details. This is not a separate encrypted vault.
+Your mood list and recorded days live in **RemNote’s synced user plugin storage**. Each knowledge base has its own list. Edits to different days are saved separately so one day’s change cannot replace another day’s entry. Each day keeps the choice, including its original name and color when customized. There is no journal text field. Names can sync with your account, so avoid sensitive details. This is not a separate encrypted vault.
 
 Opening reads the list and displayed month. Older monthly records remain readable. Each month loads its older record and the 28–31 possible dates in small batches. A new entry takes precedence over an older value. Browsing doesn’t save anything or create daily notes. Calendar dates stay fixed across time zones. After midnight choose **Today** again. The calendar makes no health assessments.
 
