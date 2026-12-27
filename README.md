@@ -45,17 +45,18 @@ Validation uses the pinned RemNote SDK. Build writes `PluginZip.zip` and `dist/`
 
 The sandbox requests **Read** for the Daily Document powerup and **Read** for knowledge base information. Opening from a daily note checks that document’s date property, not its title. The knowledge base ID separates your data. There are no document writes, note scans, analytics, exports or external services.
 
-Your mood list and recorded days live in **RemNote’s synced user plugin storage**. Each knowledge base has its own list and one record per edited month. A day stores the choice, including its original name and color when customized. There is no journal text field. Names can sync with your account, so avoid sensitive details. This is not a separate encrypted vault.
+Your mood list and recorded days live in **RemNote’s synced user plugin storage**. Each knowledge base has its own list. Edits to different days are saved separately so one day’s change cannot replace another day's entry. Each day keeps the choice, including its original name and color when customized. There is no journal text field. Names can sync with your account, so avoid sensitive details. This is not a separate encrypted vault.
 
-Opening reads the list and displayed month. Browsing doesn’t save anything or create daily notes. Calendar dates stay fixed across time zones. After midnight choose **Today** again. The calendar makes no health assessments.
+Opening reads the list and displayed month. Older monthly records remain readable. Each month loads its older record and the 28–31 possible dates in small batches. A new entry takes precedence over an older value. Browsing doesn’t save anything or create daily notes. Calendar dates stay fixed across time zones. After midnight choose **Today** again. The calendar makes no health assessments.
 
-The calendar checks the latest available value before and after a save. If another edit to that day or list has arrived, reopen the calendar to review it before trying again. Avoid simultaneous edits to the same month or list on different devices. A later sync can still replace an edit, even when you change different days in one month.
+Wait for **Saving…** to finish. The calendar checks the latest available value before and after a save. Reopen it to see updates from other tabs. If a conflict appears, check the latest entry before trying again. Avoid editing the **same date or the mood list** at the same time in two tabs or on different devices. A later sync can replace a competing change without a warning, especially after offline use.
 
 ## Troubleshooting and removal
 
 - **Missing button or unverified date?** Run the omnibar command and select the date explicitly. A title alone cannot identify a daily document.
-- **Read or save error?** Retry a failed month read, or close and reopen in the intended knowledge base before editing again. Unreadable months are not treated as empty. Avoid switching back to version 1.0; it cannot read the new choices.
-- **Remove data:** Clear each marked day in each relevant month and knowledge base. Restore and save the defaults to replace custom settings. Empty month records can remain. Then disable or uninstall in **Settings → Plugins**. Uninstalling alone is not a data-deletion method.
+- **Read or save error?** Retry a failed month read, or close and reopen in the intended knowledge base before editing again. Unreadable months are not treated as empty.
+- **Upgrading?** Use this build on all devices before editing. Earlier builds that saved a whole month at once cannot see separate day edits or clears. They may display outdated values. An older value can remain in the monthly record when you replace it.
+- **Remove data.** Clear each marked day in each relevant month and knowledge base. Clear also tries to remove an older copy of that date. If you see a removal warning, press Clear again while the dialog is still open. Restore and save the defaults to replace custom settings. Empty month records and cleared-date markers can remain. Then disable or uninstall in **Settings → Plugins**. Uninstalling alone is not a data-deletion method.
 
 ## License
 

@@ -35,7 +35,11 @@ test('browsing an absent month reads just that month, never initializes it or ne
   const store = await f.open();
   assert.deepEqual(await store.read(leap), {});
   assert.deepEqual(await store.read(jan), {});
-  assert.deepEqual(f.calls, ['read mood:v1:A:2024-02', 'read mood:v1:A:2024-01']);
+  const monthCalls = (month: string, days: number) => [
+    'read mood:v1:A:' + month,
+    ...Array.from({ length: days }, (_, i) => 'read mood:v2:A:' + month + '-' + String(i + 1).padStart(2, '0')),
+  ];
+  assert.deepEqual(f.calls, [...monthCalls('2024-02', 29), ...monthCalls('2024-01', 31)]);
 });
 
 test('opening with no settings does not write; every default survives a round trip', async () => {
@@ -132,7 +136,11 @@ test('legacy choices survive reopening, correction and clear; adjacent entries a
   await store.save(jan, undefined);
   assert.deepEqual(await (await f.open()).read(jan), {});
   assert.equal(f.calls.filter(call => call.startsWith('write')).length, 7);
-  assert.deepEqual([...f.user.values()], [{}, { 9: 'Good' }]);
+  assert.deepEqual(Object.fromEntries(f.user), {
+    'mood:v2:A:2024-01-31': 'cleared',
+    'mood:v2:A:2024-02-29': 'cleared',
+    'mood:v2:A:2024-02-09': 'Good'
+  });
 });
 
 test('shared synced storage isolates KBs with the same name; stale sessions cannot read or write', async () => {
@@ -236,7 +244,7 @@ test('an immediate competing write is reported instead of claiming success or re
     const set = f.host.storage.setSynced;
     f.host.storage.setSynced = async (key, value) => {
       await set(key, value);
-      f.user.set(key, list ? defaults.slice(1) : { 29: 'Good' });
+      f.user.set(key, list ? defaults.slice(1) : 'Good');
     };
     const save = list ? store.saveChoices(defaults.slice(2), defaults) : store.save(leap, 'Okay', {});
     await assert.rejects(save, /changed/);
@@ -256,7 +264,7 @@ test('deactivating or changing KB during a dispatched write cannot confirm a sta
         else f.kb._id = 'B';
       };
       await assert.rejects(list ? store.saveChoices(defaults.slice(1), defaults) : store.save(leap, 'Good', {}));
-      assert.deepEqual([...f.user.keys()], [list ? 'mood:v1:A:choices' : 'mood:v1:A:2024-02']);
+      assert.deepEqual([...f.user.keys()], [list ? 'mood:v1:A:choices' : 'mood:v2:A:2024-02-29']);
     }
   }
 });
@@ -308,4 +316,236 @@ test('stricter input rules leave previously saved names and history readable and
   await store.saveChoices(defaults, old);
   assert.deepEqual(await store.readChoices(), defaults);
   assert.deepEqual(await store.read(leap), { 29: old[0] });
+});
+
+test('a second tab can replace a locally visible save before it has propagated', async () => {
+  for (const list of [false, true]) {
+    const f = fixture();
+    const store = await f.open();
+    const set = f.host.storage.setSynced;
+    f.host.storage.setSynced = async (key, value) => {
+      await set(key, value);
+      // The SDK's immediate read returns our own value. Then the concurrent tab's
+      // same-day (or list) write arrives and replaces that value.
+      setTimeout(() => f.user.set(key, list ? defaults.slice(1) : 'Difficult'), 40);
+    };
+    const pending = list ? store.saveChoices(defaults.slice(2), defaults) : store.save(leap, 'Good', {});
+    await assert.rejects(pending, /changed/);
+    assert.equal(f.calls.filter(c => c.startsWith('write')).length, 1, 'never retry over the other tab');
+    assert.deepEqual([...f.user.values()], [list ? defaults.slice(1) : 'Difficult']);
+  }
+});
+
+test('closing during confirmation cancels the delayed read in both save paths', async () => {
+  for (const list of [false, true]) {
+    const f = fixture();
+    const store = await f.open();
+    const set = f.host.storage.setSynced;
+    f.host.storage.setSynced = async (key, value) => {
+      await set(key, value);
+      setTimeout(() => f.controller.abort(), 20);
+    };
+    const pending = list ? store.saveChoices(defaults.slice(1), defaults) : store.save(leap, 'Okay', {});
+    await assert.rejects(pending, { name: 'AbortError' });
+    assert.deepEqual(f.calls.map(call => call.split(' ')[0]), [...Array(list ? 1 : 2).fill('read'), 'write']);
+  }
+});
+
+test('independent tab writes for different days survive either synchronization order', async () => {
+  const a = fixture();
+  const b = fixture();
+  const [left, right] = await Promise.all([a.open(), b.open()]);
+  const day2 = { ...leap, day: 2 };
+  const day3 = { ...leap, day: 3 };
+  await Promise.all([left.save(day2, 'Good', {}), right.save(day3, 'Difficult', {})]);
+  // Each tab could see only its own write before synchronization.
+  for (const clients of [[a, b], [b, a]]) {
+    const combined = fixture();
+    for (const client of clients) for (const [k, v] of client.user) combined.user.set(k, v);
+    assert.deepEqual(await (await combined.open()).read(leap), { 2: 'Good', 3: 'Difficult' });
+  }
+});
+
+test('a concurrent clear cannot undo another day or resurrect a legacy value', async () => {
+  const a = fixture();
+  const b = fixture();
+  const key = 'mood:v1:A:2024-02';
+  const previous = { 2: 'Okay', 3: 'Good', 4: 'Difficult' } as const;
+  a.user.set(key, previous);
+  b.user.set(key, previous);
+  const [left, right] = await Promise.all([a.open(), b.open()]);
+  await Promise.all([
+    left.save({ ...leap, day: 2 }, undefined, previous),
+    right.save({ ...leap, day: 3 }, 'Great', previous)
+  ]);
+  for (const clients of [[a, b], [b, a]]) {
+    const combined = fixture();
+    for (const client of clients) for (const [k, v] of client.user) combined.user.set(k, v);
+    assert.deepEqual(await (await combined.open()).read(leap), { 3: 'Great', 4: 'Difficult' });
+  }
+});
+
+test('each month is bounded to one legacy key plus one per date, eight outstanding at most', async () => {
+  const f = fixture();
+  const get = f.host.storage.getSynced;
+  let active = 0;
+  let peak = 0;
+  f.host.storage.getSynced = async <T>(key: string | undefined) => {
+    active++;
+    peak = Math.max(active, peak);
+    await Promise.resolve();
+    active--;
+    return get<T>(key);
+  };
+  const store = await f.open();
+  assert.deepEqual(await store.read(jan), {});
+  assert.equal(peak, 8);
+  assert.equal(active, 0);
+  assert.equal(f.calls.length, 32);
+  assert.equal(new Set(f.calls).size, 32);
+  assert.equal(f.user.size, 0);
+});
+
+test('a KB switch or unmount during a batch stops subsequent day reads and writes', async () => {
+  for (const unmount of [false, true]) {
+    const f = fixture();
+    const get = f.host.storage.getSynced;
+    f.host.storage.getSynced = async <T>(key: string | undefined) => {
+      if (key?.endsWith('-05')) {
+        if (unmount) f.controller.abort();
+        else f.kb._id = 'another KB';
+      }
+      return get<T>(key);
+    };
+    await assert.rejects((await f.open()).read(leap));
+    assert.ok(f.calls.length <= 9);
+    assert.equal(f.user.size, 0);
+  }
+});
+
+test('bad day records and failed reads never turn into an empty writable month', async () => {
+  for (const data of ['missing', { name: 'wrong' }, false, 2, []]) {
+    const f = fixture();
+    f.user.set('mood:v2:A:2024-02-02', data);
+    const store = await f.open();
+    await assert.rejects(store.read(leap), /Invalid saved mood/);
+    await assert.rejects(store.save({ ...leap, day: 2 }, 'Good'), /Invalid saved mood/);
+    assert.ok(f.calls.every(c => c.startsWith('read')));
+  }
+  const f = fixture();
+  const get = f.host.storage.getSynced;
+  f.host.storage.getSynced = async <T>(key: string | undefined) => {
+    if (key?.endsWith('-14')) throw Error('Offline');
+    return get<T>(key);
+  };
+  await assert.rejects((await f.open()).save({ ...leap, day: 14 }, 'Good'), /Offline/);
+  assert.equal(f.user.size, 0);
+});
+
+test('an older month and day-specific edits can coexist without an opening-time migration', async () => {
+  const f = fixture();
+  const legacy = { 9: 'Difficult', 29: 'Okay' };
+  f.user.set('mood:v1:A:2024-02', legacy);
+  const store = await f.open();
+  const view = await store.read(leap);
+  assert.deepEqual(view, legacy);
+  assert.ok(f.calls.every(c => c.startsWith('read')));
+  await store.save(leap, 'Great', view);
+  assert.deepEqual(f.user.get('mood:v1:A:2024-02'), legacy);
+  const current = await (await f.open()).read(leap);
+  assert.deepEqual(current, { 9: 'Difficult', 29: 'Great' });
+  await store.save(leap, undefined, current);
+  assert.deepEqual(f.user.get('mood:v1:A:2024-02'), { 9: 'Difficult' });
+  assert.equal(f.user.get('mood:v2:A:2024-02-29'), 'cleared');
+  f.user.set('mood:v1:A:2024-02', legacy); // Delayed sync must not restore the clear.
+  assert.deepEqual(await (await f.open()).read(leap), { 9: 'Difficult' });
+});
+
+test('saving only reads the targeted keys before writing and refreshes the grid after dispatch', async () => {
+  const f = fixture();
+  const day = { ...leap, day: 2 };
+  const set = f.host.storage.setSynced;
+  let preflight: string[] = [];
+  f.host.storage.setSynced = async (key, value) => {
+    preflight = [...f.calls];
+    await set(key, value);
+    f.user.set('mood:v2:A:2024-02-03', 'Okay');
+  };
+  const updated = await (await f.open()).save(day, 'Good', {});
+  assert.deepEqual(updated, { 2: 'Good', 3: 'Okay' });
+  assert.deepEqual(preflight, ['read mood:v1:A:2024-02', 'read mood:v2:A:2024-02-02']);
+});
+
+test('a legacy clear never discards a newer adjacent edit before cleanup', async () => {
+  const f = fixture();
+  const month = 'mood:v1:A:2024-02';
+  f.user.set(month, { 2: 'Okay', 4: 'Good' });
+  const get = f.host.storage.getSynced;
+  f.host.storage.getSynced = async <T>(key: string | undefined) => {
+    if (key?.endsWith('-02-09')) f.user.set(month, { 2: 'Okay', 4: 'Great', 9: 'Difficult' });
+    return get<T>(key);
+  };
+  const store = await f.open();
+  await store.save({ ...leap, day: 2 }, undefined, { 2: 'Okay', 4: 'Good' });
+  assert.deepEqual(f.user.get(month), { 4: 'Great', 9: 'Difficult' });
+});
+
+test('if the marker cannot be saved the previous legacy month stays intact', async () => {
+  const f = fixture();
+  const old = { 29: 'Good' };
+  const month = 'mood:v1:A:2024-02';
+  f.user.set(month, old);
+  const set = f.host.storage.setSynced;
+  f.host.storage.setSynced = async (k, v) => {
+    if (k.startsWith('mood:v2:')) throw Error('No space');
+    await set(k, v);
+  };
+  await assert.rejects((await f.open()).save(leap, undefined), /No space/);
+  assert.deepEqual(f.user.get(month), old);
+});
+
+test('changing months retires the old batch without closing the store', async () => {
+  const f = fixture();
+  const store = await f.open();
+  const loading = new AbortController();
+  const get = f.host.storage.getSynced;
+  f.host.storage.getSynced = async <T>(key: string | undefined) => {
+    if (key?.endsWith('-02-07')) loading.abort();
+    return get<T>(key);
+  };
+  await assert.rejects(store.read(leap, loading.signal), { name: 'AbortError' });
+  assert.equal(f.calls.length, 9);
+  assert.deepEqual(await store.read(jan), {});
+  assert.equal(f.user.size, 0);
+});
+
+test('confirmation sees a same-day replacement that arrives during the other day reads', async () => {
+  const f = fixture();
+  const get = f.host.storage.getSynced;
+  f.host.storage.getSynced = async <T>(key: string | undefined) => {
+    if (key?.endsWith('-02-09')) f.user.set('mood:v2:A:2024-02-02', 'Great');
+    return get<T>(key);
+  };
+  await assert.rejects((await f.open()).save({ ...leap, day: 2 }, 'Good', {}), /changed/);
+  assert.equal(f.user.get('mood:v2:A:2024-02-02'), 'Great');
+});
+
+test('legacy cleanup failure is explicit and retryable without rewriting the marker', async () => {
+  const f = fixture();
+  const store = await f.open();
+  const month = 'mood:v1:A:2024-02';
+  const old = { 29: 'Good' } as const;
+  f.user.set(month, old);
+  const set = f.host.storage.setSynced;
+  f.host.storage.setSynced = async (key, value) => {
+    if (key === month) throw Error('Legacy failure');
+    await set(key, value);
+  };
+  await assert.rejects(store.save(leap, undefined, old), /older copy may remain/);
+  assert.deepEqual(f.user.get(month), old);
+  assert.deepEqual(await store.read(leap), {});
+  f.host.storage.setSynced = set;
+  assert.deepEqual(await store.save(leap, undefined, old), {});
+  assert.deepEqual(f.user.get(month), {});
+  assert.equal(f.calls.filter(x => x.startsWith('write mood:v2:')).length, 1);
 });

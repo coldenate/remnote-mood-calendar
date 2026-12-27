@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { renderWidget, usePlugin, WidgetLocation } from '@remnote/plugin-sdk';
 import { arrowDestination, calendarDate, daysInMonth, monthKey, move, parseDay, today, type Day } from '../calendar.ts';
-import { openStore, SaveConflict, type Entries, type Store } from '../storage.ts';
+import { LegacyClearError, openStore, SaveConflict, type Entries, type Store } from '../storage.ts';
 import { resolveMood, sameMood, type Mood } from '../moods.ts';
 import { Customize } from './customize.tsx';
 
@@ -43,13 +43,13 @@ function Month({ store, initial, signal, palette }: Session) {
 
   // Retire the old read during the month switch, before its promise can resolve.
   useLayoutEffect(() => {
-    let current = true;
-    store.read(cursor).then(value => {
-      if (current) setEntries(value);
+    const loading = new AbortController();
+    store.read(cursor, loading.signal).then(value => {
+      if (!loading.signal.aborted) setEntries(value);
     }, () => {
-      if (current) setError('Couldn’t read this month. Retry or reopen the calendar.');
+      if (!loading.signal.aborted) setError('Couldn’t read this month. Retry or reopen the calendar.');
     });
-    return () => { current = false; };
+    return () => loading.abort();
   }, [month, store, retry]);
 
   useLayoutEffect(() => {
@@ -76,7 +76,7 @@ function Month({ store, initial, signal, palette }: Session) {
       const next = await store.save(cursor, value, entries);
       if (!signal.aborted) setEntries(next);
     } catch (reason) {
-      if (!signal.aborted) setError(reason instanceof SaveConflict ? reason.message :
+      if (!signal.aborted) setError(reason instanceof SaveConflict || reason instanceof LegacyClearError ? reason.message :
         'Couldn’t confirm the save. Reopen the calendar to check your entry.');
     } finally {
       if (!signal.aborted) setSaving(false);
