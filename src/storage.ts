@@ -35,13 +35,13 @@ export class LegacyClearError extends Error {
 // A Guest tab can read its own write immediately, before another tab's
 // overlapping write arrives. Allow a short propagation window before the
 // verification read. This cannot guarantee cross-device atomicity.
-function beforeConfirmation(signal: AbortSignal) {
+function beforeConfirmation(signal: AbortSignal, duration = 450) {
   signal.throwIfAborted();
   return new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => {
       signal.removeEventListener('abort', cancel);
       resolve();
-    }, 450);
+    }, duration);
     function cancel() {
       clearTimeout(timer);
       reject(signal.reason);
@@ -49,6 +49,12 @@ function beforeConfirmation(signal: AbortSignal) {
     signal.addEventListener('abort', cancel, { once: true });
   });
 }
+
+// A resolution ends with a second batch of writes retiring the old versions.
+// Guest can still restore those versions on an immediate process exit. Keep
+// the decision pending through a settling window, then read it back again.
+// This is a check on the host's visible state, not a disk or sync guarantee.
+const resolutionDelay = 3500;
 
 function sameChoices(a: readonly Mood[], b: readonly Mood[]) {
   return a.length === b.length && a.every((choice, i) => sameMood(choice, b[i]));
@@ -148,6 +154,7 @@ export async function openStore({ kb, storage }: Host, signal: AbortSignal) {
     await beforeConfirmation(signal);
     if (!(await lists.read()).some(r => r.id === id && sameChoices(r.value, choices))) throw new SaveConflict();
     await lists.retire(active);
+    if (resolving) await beforeConfirmation(signal, resolutionDelay);
     if (!sameChoices(await savedList(), choices) || !sameChoices(await readChoices(), choices)) throw new SaveConflict();
   }
   async function legacyMonth(date: Day) {
@@ -252,6 +259,7 @@ export async function openStore({ kb, storage }: Host, signal: AbortSignal) {
         throw new SaveConflict();
       }
       await edits.retire(previous);
+      if (resolving) await beforeConfirmation(signal, resolutionDelay);
     }
     const { entries, selected } = await readMonth(date);
     if (entries.conflicts?.[date.day] || !sameMood(savedMood(entries[date.day]), mood) ||

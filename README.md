@@ -55,7 +55,7 @@ After editing, wait for **Saving…** to finish. If another tab was open, let it
 
 - Select a day marked **!**. Choose the entry to keep, or **Keep day cleared** if one edit was a clear. Edits to other days stay in place.
 - For competing lists, review the names and colors. Choose **Keep list** for the complete list you want. Historical entries keep their original labels.
-- Choosing a version discards the other displayed versions of that item. Close the calendar to decide later. If the versions change while you’re deciding, reopen and review them again.
+- Choosing a version discards the other displayed versions of that item. Close the calendar before choosing to decide later. After choosing, wait a few seconds for confirmation before closing RemNote. An interrupted shutdown can bring back the prompt. If the versions change while you’re deciding, reopen and review them again.
 
 The calendar uses separate revisions and a limited set of indexes for the month and list in the same synced storage. Each popup writes to a random subset of those indexes so two overlapping edits can both be found. This adds storage calls. Use one tab or device at a time when possible. RemNote does not provide an atomic save across tabs. Recovery depends on the host delivering the writes and the writers having distinct index sets. Multiple offline devices, more than two simultaneous editors and interrupted sync can still lose changes.
 

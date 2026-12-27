@@ -159,7 +159,7 @@ function Month({ store, initial, signal, palette }: Session) {
         {historical && <span>Saved with an earlier mood list</span>}
       </div>
       {conflict && <section className="recover day-conflict" aria-label="Conflicting day edits">
-        <strong>Which entry should stay?</strong>
+        <strong>{saving ? 'Confirming your choice…' : 'Which entry should stay?'}</strong>
         <span>Choose one to discard the other edits, or close to decide later.</span>
         {dayOptions(conflict).map(({ id, value: { entry } }) => {
           const option = entry === 'cleared' ? undefined : resolveMood(entry);
@@ -177,7 +177,7 @@ function Month({ store, initial, signal, palette }: Session) {
       </>}
     </div>
     {listConflict ? <section className="recover list-conflict" aria-label="Conflicting mood lists">
-      <strong role="status">Which mood list should stay?</strong>
+      <strong role="status">{saving ? 'Confirming your choice…' : 'Which mood list should stay?'}</strong>
       <span>Keep one list to discard the others, or close to decide later. Recorded days stay the same.</span>
       {listOptions(listConflict).map(({ id, value }, i) =>
         <button key={id} disabled={saving} onClick={() => recoverList(value)}>

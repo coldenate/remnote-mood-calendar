@@ -744,3 +744,32 @@ test('repeated edits in one popup reuse its index subset and remove old labels',
   assert.ok(!JSON.stringify([...f.user]).includes('Temporary'));
   assert.deepEqual(await (await fork(f).open()).read(leap), {});
 });
+
+for (const list of [false, true]) {
+  test('a delayed reappearance of a retired ' + (list ? 'list' : 'day') + ' must prevent confirmation', async () => {
+    const base = fixture();
+    const a = fork(base), b = fork(base);
+    const left = await a.open(), right = await b.open();
+    const first = defaults.slice(0, 2), second = defaults.slice(2);
+    if (list) await Promise.all([left.saveChoices(first), right.saveChoices(second)]);
+    else await Promise.all([left.save(leap, 'Good'), right.save(leap, 'Okay')]);
+    const joined = reconcile(base, a, b);
+    const store = await joined.open();
+    const set = joined.host.storage.setSynced;
+    joined.host.storage.setSynced = async (key, value) => {
+      const previous = joined.user.get(key);
+      await set(key, value);
+      // The host initially reports the new state, then replays an old revision.
+      if (value === 'retired') setTimeout(() => joined.user.set(key, previous), 150);
+    };
+    if (list) {
+      const { conflicts } = await store.loadChoices();
+      await assert.rejects(store.saveChoices(first, undefined, conflicts), /changed/);
+      assert.equal((await store.loadChoices()).conflicts!.length, 3);
+    } else {
+      const view = await store.read(leap);
+      await assert.rejects(store.save(leap, 'Good', view, view.conflicts![29]), /changed/);
+      assert.equal((await store.read(leap)).conflicts![29]!.length, 3);
+    }
+  });
+}
