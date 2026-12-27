@@ -1,6 +1,10 @@
 # Daily Mood Calendar
 
+[![Install from the RemNote marketplace](https://raw.githubusercontent.com/coldenate/remnote-mood-calendar/main/.github/badges/remnote.svg)](https://www.remnote.com/plugins/remnote-mood-calendar) [![GitHub release v1.1.0](https://raw.githubusercontent.com/coldenate/remnote-mood-calendar/main/.github/badges/v1.1.0.svg)](https://github.com/coldenate/remnote-mood-calendar/releases/tag/v1.1.0)
+
 Record one mood for a day and see the month at a glance. Each entry has a shape and a color. Select a date to read its label, change your choice or clear it.
+
+[Install from the RemNote marketplace](https://www.remnote.com/plugins/remnote-mood-calendar) or search for **Daily Mood Calendar** in **Settings → Plugins**.
 
 ## Record your first day
 

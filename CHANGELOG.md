@@ -1,6 +1,6 @@
 # Daily Mood Calendar
 
-## 1.1.0
+## [1.1.0](https://github.com/coldenate/remnote-mood-calendar/releases/tag/v1.1.0) · 2026-12-27
 
 Added a RemNote Guest screenshot, a quick start guide and direct links to support and version history. Included the MIT license in the plugin package.
 
